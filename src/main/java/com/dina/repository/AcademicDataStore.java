@@ -144,6 +144,22 @@ public final class AcademicDataStore implements CourseRepository {
                 "C-"
         ));
 
+        // [AI-Assisted: Claude Opus 5.5] CS_BS 2025 catalog version seed.
+        // Older catalog version: no Advanced Software Engineering core
+        // requirement, and a smaller elective pool.
+        saveProgram(new DegreeProgram(
+                "CS_BS",
+                "Bachelor of Science in Computer Science",
+                2025,
+                124,
+                Arrays.asList(
+                        "COMSW1004", "COMSW3134", "COMSW3157",
+                        "COMSW3203", "COMSW3261", "COMSW3827"
+                ),
+                Arrays.asList("COMSW4118", "COMSW4156"),
+                "C-"
+        ));
+
         saveProgram(new DegreeProgram(
                 "CS_MS",
                 "Master of Science in Computer Science",
@@ -240,6 +256,10 @@ public final class AcademicDataStore implements CourseRepository {
         return false;
     }
 
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude Opus 5.5] Catalog-year version selection (Op 6)
+    // The method below was written with AI assistance.
+    // -------------------------------------------------------------------------
     @Override
     public Optional<DegreeProgram> findProgramById(
             final String programId,
@@ -255,13 +275,23 @@ public final class AcademicDataStore implements CourseRepository {
                 return Optional.of(programs.get(key));
             }
         }
-        for (final Map.Entry<String, DegreeProgram> entry
-                : programs.entrySet()) {
-            if (entry.getValue().getProgramId().equalsIgnoreCase(normalized)) {
-                return Optional.of(entry.getValue());
+        // Applicable version: the newest catalog year that is not later
+        // than the requested year (or the newest overall if no year).
+        DegreeProgram best = null;
+        for (final DegreeProgram candidate : programs.values()) {
+            if (!candidate.getProgramId().equalsIgnoreCase(normalized)) {
+                continue;
+            }
+            if (catalogYear != null
+                    && candidate.getCatalogYear() > catalogYear) {
+                continue;
+            }
+            if (best == null
+                    || candidate.getCatalogYear() > best.getCatalogYear()) {
+                best = candidate;
             }
         }
-        return Optional.empty();
+        return Optional.ofNullable(best);
     }
 
     @Override

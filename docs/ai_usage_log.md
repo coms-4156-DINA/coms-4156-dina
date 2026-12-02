@@ -21,7 +21,7 @@ Per course guidelines and research data collection instructions, team DINA emplo
 | Tool / Model | Version / Provider | Acquisition Source | Primary Responsibilities |
 | :--- | :--- | :--- | :--- |
 | **Claude 5 Sonnet** | Anthropic | Personal student subscription via Cursor IDE & Claude Code CLI | Scaffolding build configurations, domain models, service validation algorithms, and unit test suites |
-| **Claude Opus 5.5** | Anthropic | Claude Code CLI | Operation 1 (`GET /courses`) controller and service test cases |
+| **Claude Opus 5.5** | Anthropic | Claude Code CLI | Operation 1 (`GET /courses`) controller and service test cases; Operation 6 (`GET /programs/{programId}/requirements`) implementation, tests, Postman requests, and README section |
 | **GitHub Copilot** | GitHub / OpenAI | GitHub Student Developer Pack | In-line auto-completion, repetitive boilerplate getters/setters, and test fixture definitions |
 
 ---
@@ -38,6 +38,9 @@ To assist the SEAS Dean's Office and course staff in estimating student token re
 | **Testing & Test Doubles** | JUnit 5, Mockito test doubles, Spring `MockMvc`, `ModelTest` | 29,000 | 15,000 | 44,000 |
 | **Postman API Suite & Docs** | `DINA_API_Tests.postman_collection.json`, API Docs | 11,000 | 9,000 | 20,000 |
 | **Total Token Consumption** | | **103,700** | **61,300** | **165,000** |
+| **Operation 6: Retrieve Degree Requirements** | `ProgramController`, `DegreeProgramService`, `DegreeRequirements` models, tests, Postman, README | _TBD_ | _TBD_ | _TBD_ |
+
+_Operation 6 token counts are still to be recorded and are not included in the total above._
 
 ---
 
@@ -110,6 +113,35 @@ exercising all MVP endpoints against localhost:8080:
 - Include pm.test assertions for HTTP status codes and JSON schema properties.
 ```
 
+### Prompt Category 6: Retrieve Degree Requirements (Operation 6)
+Nicolas Tabet came up with the approach and organized the work: he wrote the
+specification, required a plan before any code was written, reviewed the plan,
+chose the design options, and directed testing and documentation. Claude Opus
+5.5 (Claude Code CLI) carried out the implementation. The prompts, in order:
+```text
+1. Operation 6: retrieve degree requirements
+   (GET /programs/{programID}/requirements)
+   Inputs: a degree-program ID and optionally a catalog year
+   Processing: retrieves the applicable version of the degree rules, including
+   required courses, elective categories, credit totals, and prerequisite
+   related restrictions.
+   Output: a structured representation of the degree requirements that client
+   programs can use for planning, auditing, or validation
+   Before coding, tell me what you will do.
+2. For now, let's do single derived electives. Implement.
+3. Did you change anything except add features for op6?
+4. Also, test using postman.
+5. Update README? Let's not mess things up. Don't touch AI usage yet.
+6. Explain to me everything you did, step by step in small changes.
+7. Update the AI usage log and write [AI-Assisted] markers. Say how I had the
+   idea, I organized, you implemented.
+```
+Human decisions made during the session: implement only after reviewing a
+written plan; use a single derived `ELECTIVES` category for now instead of a
+new elective-category data model (which would also change Operation 3); keep
+the README change limited to the Operation 6 section; verify with Postman
+(newman) against the running service before opening a PR.
+
 ---
 
 ## 5. Granular Section-Level Code Marking
@@ -140,4 +172,17 @@ Specific AI-assisted code blocks and helper methods are tagged directly in the s
 | **`CourseControllerTest.java`** | `GET /courses` and `GET /courses/{courseId}` test design (`testGetCourses`, `testGetCourseByIdFound`, `testGetCourseByIdNotFound`) | `[AI-Assisted: Claude Opus 5.5]` filter pass-through to the service (`testGetCoursesWithFilters`), 400 on a service-rejected filter (`testGetCoursesInvalidFilter`), and 400 on a non-numeric level (`testGetCoursesNonNumericLevel`) |
 | **`CourseServiceTest.java`** | Mockito repository test design, retrieval and search delegation cases (`testGetAllCourses`, `testGetCourseById*`, `testSearchCourses`) | `[AI-Assisted: Claude Opus 5.5]` result sorting by course ID (`testSearchCoursesSortedById`), rejection of non-positive level/credits with no repository calls (`testSearchCoursesInvalidLevel`, `testSearchCoursesInvalidCredits`), and an end-to-end search against the seeded `AcademicDataStore` catalog (`testSearchCoursesWithSeededCatalog`) |
 | **`PlanValidationServiceTest.java`**| Unit test suite design, prerequisite and duplicate edge cases | Schedule collision & credit limit test fixtures (`testScheduleCollision`) |
+| **`PlanComparisonServiceTest.java`** | Coverage-only test scope for Op 5 | `[AI-Assisted: Claude Opus 5.5]` default-criteria comparison with semester carry-forward and term-tagged issues (`testComparePlansDefaultCriteria`), requested-criteria normalization and tie-breakers (`testComparePlansRequestedCriteria`), and criterion name checking (`testIsSupportedCriterion`) |
+| **`PlanControllerTest.java`** (compare) | Coverage-only test scope for Op 5 | `[AI-Assisted: Claude Opus 5.5]` `POST /plans/compare` success (`testComparePost`), 400 on malformed requests (`testComparePostBadRequest`), and 404 on unknown program (`testComparePostUnknownProgram`) |
+| **`ModelTest.java`** (plan comparison) | Coverage-only test scope for Op 5 | `[AI-Assisted: Claude Opus 5.5]` null-collection handling for plan comparison models (`testPlanComparisonModelsHandleNulls`) |
 | **`Postman Collection`** | API request specifications, test scenarios, parameter definitions | Automated JavaScript test assertions (`pm.test`) |
+| **Operation 6 (overall)** | Idea, specification, and organization of the work (Nicolas Tabet): defined inputs/processing/output, required a plan before coding, reviewed and approved it, chose the single derived elective category, scoped the README change, and ran the Postman suite | `[AI-Assisted: Claude Opus 5.5]` implementation of the files below |
+| **`ProgramController.java`** | Endpoint skeleton (`/programs/{programId}/requirements`) | `[AI-Assisted: Claude Opus 5.5]` 400 validation for blank `programId` / non-positive `catalogYear`, `DegreeRequirements` response type |
+| **`DegreeProgramService.java`** | Service skeleton and repository wiring (constructor) | `[AI-Assisted: Claude Opus 5.5]` catalog expansion of course IDs, single `ELECTIVES` category, unresolved course reporting (`buildRequirements`, `resolveCourses`) |
+| **`DegreeRequirements.java`, `RequirementCourse.java`, `ElectiveCategory.java`** | Response shape requested in the specification | `[AI-Assisted: Claude Opus 5.5]` entire classes |
+| **`AcademicDataStore.java` (Op 6)** | Requirement that the "applicable version" of the rules be returned | `[AI-Assisted: Claude Opus 5.5]` catalog-year version selection in `findProgramById` and the `CS_BS` 2025 seed |
+| **`DegreeProgramServiceTest.java`** | Test review | `[AI-Assisted: Claude Opus 5.5]` entire class |
+| **`ProgramControllerTest.java`** | Original found/not-found tests | `[AI-Assisted: Claude Opus 5.5]` sample fixture, extended response assertions, catalog-year and 400 tests |
+| **`AcademicDataStoreTest.java` (Op 6)** | Test review | `[AI-Assisted: Claude Opus 5.5]` `testFindProgramByIdCatalogYearSelection`, `testSaveProgramNewVersion` |
+| **`Postman Collection` (Op 6)** | Ran the suite with newman against the live service | `[AI-Assisted: Claude Opus 5.5]` requests 9–10, extended assertions in request 8, request 5 switched to `POST` |
+| **`README.md` §3.5** | Limited the change to the Operation 6 section | `[AI-Assisted: Claude Opus 5.5]` version selection rules, status codes, example response, field descriptions, bad-usage scenario 5 |

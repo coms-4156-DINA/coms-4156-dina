@@ -225,12 +225,63 @@ Retrieves the curricular rules, core requirements, and elective tracks for a deg
 - **HTTP Method:** `GET`
 - **Path:** `/programs/{programId}/requirements`
 - **Path Variables:**
-  - `programId` *(string, required)*: Program code (e.g., `CS_BS`, `CS_MS`).
+  - `programId` *(string, required)*: Program code (e.g., `CS_BS`, `CS_MS`). Case-insensitive.
 - **Query Parameters:**
-  - `catalogYear` *(integer, optional)*: Specific catalog year.
+  - `catalogYear` *(integer, optional, must be positive)*: Catalog year whose rules apply.
+- **Version Selection:**
+  - If a version exists for the exact `catalogYear`, it is returned.
+  - Otherwise, the newest version whose catalog year is not later than `catalogYear` is returned (e.g., `2030` returns the `2026` rules).
+  - If `catalogYear` is omitted, the newest version is returned.
+  - The `catalogYear` field in the response states which version was applied.
+- **Side Effects:** None.
 - **Status Codes:**
-  - `200 OK`: Program requirements returned.
-  - `404 NOT FOUND`: Program not found.
+  - `200 OK`: Program requirements returned; returns `DegreeRequirements`.
+  - `400 BAD REQUEST`: Blank `programId`, or `catalogYear` that is zero, negative, or not a number.
+  - `404 NOT FOUND`: Program not found, or no version exists at or before the requested `catalogYear`.
+- **Response Format** (trimmed to one required course and one elective):
+  ```json
+  {
+    "programId": "CS_BS",
+    "programName": "Bachelor of Science in Computer Science",
+    "catalogYear": 2026,
+    "totalCreditsRequired": 120,
+    "minPassingGrade": "C-",
+    "requiredCourses": [
+      {
+        "courseId": "COMSW3134",
+        "title": "Data Structures in Java",
+        "credits": 3,
+        "prerequisites": ["COMSW1004"],
+        "semestersOffered": ["FALL", "SPRING"],
+        "minPassingGrade": "C-"
+      }
+    ],
+    "requiredCoursesCredits": 23,
+    "electiveCategories": [
+      {
+        "name": "ELECTIVES",
+        "courses": [
+          {
+            "courseId": "COMSW4701",
+            "title": "Artificial Intelligence",
+            "credits": 3,
+            "prerequisites": ["COMSW3134"],
+            "semestersOffered": ["FALL", "SPRING"],
+            "minPassingGrade": "C-"
+          }
+        ]
+      }
+    ],
+    "unresolvedCourseIds": []
+  }
+  ```
+- **Response Fields:**
+  - `totalCreditsRequired`: Credits needed to complete the degree.
+  - `minPassingGrade`: Program-wide minimum grade accepted for degree credit.
+  - `requiredCourses`: Mandatory courses, each with catalog details (credits, prerequisites, semesters offered, course minimum grade).
+  - `requiredCoursesCredits`: Sum of credits across `requiredCourses`.
+  - `electiveCategories`: Elective groups with their eligible courses. Currently a single `ELECTIVES` category.
+  - `unresolvedCourseIds`: Course IDs listed by the program but not found in the course catalog (normally empty).
 
 ---
 
@@ -260,6 +311,9 @@ Retrieves the curricular rules, core requirements, and elective tracks for a deg
 4. **Missing Program in Degree Audit:**
    - **Invocation:** Client calls `POST /degree-audit` with `programId: "ASTRONOMY_PHD"`.
    - **Why it fails:** Program does not exist in datastore. Returns `404 NOT FOUND`.
+5. **Catalog Year Before Any Program Version:**
+   - **Invocation:** Client calls `GET /programs/CS_BS/requirements?catalogYear=2020`.
+   - **Why it fails:** The earliest `CS_BS` catalog is `2025`, so no version of the rules applies. Returns `404 NOT FOUND`.
 
 ---
 
