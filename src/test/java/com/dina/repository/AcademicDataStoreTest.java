@@ -100,4 +100,55 @@ public final class AcademicDataStoreTest {
                 dataStore.findProgramById("CIVIL_ENG", null);
         assertFalse(missing.isPresent());
     }
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude Opus 5.5] Op 6 catalog-year selection tests
+    // The tests below were written with AI assistance.
+    // -------------------------------------------------------------------------
+
+    /**
+     * Tests catalog-year version selection for a program with several
+     * seeded versions.
+     */
+    @Test
+    public void testFindProgramByIdCatalogYearSelection() {
+        // Exact match on an older version.
+        assertEquals(2025, dataStore.findProgramById("CS_BS", 2025)
+                .get().getCatalogYear());
+        assertEquals(124, dataStore.findProgramById("CS_BS", 2025)
+                .get().getTotalCreditsRequired());
+
+        // No year: newest version.
+        assertEquals(2026, dataStore.findProgramById("CS_BS", null)
+                .get().getCatalogYear());
+
+        // Later year than any version: newest version not after it.
+        assertEquals(2026, dataStore.findProgramById("CS_BS", 2030)
+                .get().getCatalogYear());
+
+        // Earlier than every version: nothing applies.
+        assertFalse(dataStore.findProgramById("CS_BS", 2020).isPresent());
+
+        // Case-insensitive program ID.
+        assertEquals(2025, dataStore.findProgramById("cs_bs", 2025)
+                .get().getCatalogYear());
+
+        // Null program ID.
+        assertFalse(dataStore.findProgramById(null, 2026).isPresent());
+    }
+
+    /**
+     * Tests a saved program version becomes the newest applicable one.
+     */
+    @Test
+    public void testSaveProgramNewVersion() {
+        dataStore.saveProgram(new DegreeProgram(
+                "CS_BS", "BS CS", 2028, 118,
+                null, null, "C-"));
+
+        assertEquals(2028, dataStore.findProgramById("CS_BS", null)
+                .get().getCatalogYear());
+        assertEquals(2026, dataStore.findProgramById("CS_BS", 2027)
+                .get().getCatalogYear());
+    }
 }

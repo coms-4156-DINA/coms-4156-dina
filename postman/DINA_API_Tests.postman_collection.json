@@ -125,19 +125,23 @@
 			]
 		},
 		{
-			"name": "5. Validate Plan - Valid Schedule",
+			"name": "5. Validate Plan - Valid Schedule (POST)",
 			"request": {
-				"method": "GET",
-				"header": [],
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"courseIds\": [\"COMSW3134\"],\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"SPRING2026\", \"grade\": \"A\", \"credits\": 3}\n    ],\n    \"targetTerm\": \"FALL2026\"\n}"
+				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/validate?courseIds=COMSW3134&completedCourses=COMSW1004&targetTerm=FALL2026",
+					"raw": "{{baseUrl}}/plans/validate",
 					"host": ["{{baseUrl}}"],
-					"path": ["plans", "validate"],
-					"query": [
-						{"key": "courseIds", "value": "COMSW3134"},
-						{"key": "completedCourses", "value": "COMSW1004"},
-						{"key": "targetTerm", "value": "FALL2026"}
-					]
+					"path": ["plans", "validate"]
 				}
 			},
 			"event": [
@@ -253,6 +257,78 @@
 							"    var jsonData = pm.response.json();",
 							"    pm.expect(jsonData.programId).to.eql(\"CS_BS\");",
 							"    pm.expect(jsonData.totalCreditsRequired).to.eql(120);",
+							"    pm.expect(jsonData.catalogYear).to.eql(2026);",
+							"});",
+							"pm.test(\"Courses expanded with catalog details\", function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData.requiredCourses).to.be.an(\"array\").that.is.not.empty;",
+							"    var first = jsonData.requiredCourses[0];",
+							"    pm.expect(first).to.have.property(\"credits\");",
+							"    pm.expect(first).to.have.property(\"prerequisites\");",
+							"    pm.expect(first).to.have.property(\"semestersOffered\");",
+							"    pm.expect(jsonData.electiveCategories[0].name).to.eql(\"ELECTIVES\");",
+							"    pm.expect(jsonData.unresolvedCourseIds).to.eql([]);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "9. Retrieve Degree Requirements (Catalog Year)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/programs/CS_BS/requirements?catalogYear=2025",
+					"host": ["{{baseUrl}}"],
+					"path": ["programs", "CS_BS", "requirements"],
+					"query": [
+						{
+							"key": "catalogYear",
+							"value": "2025"
+						}
+					]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 200\", function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"pm.test(\"2025 catalog version returned\", function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData.catalogYear).to.eql(2025);",
+							"    pm.expect(jsonData.totalCreditsRequired).to.eql(124);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "10. Retrieve Degree Requirements (Unknown Program)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/programs/CIVIL_ENG/requirements",
+					"host": ["{{baseUrl}}"],
+					"path": ["programs", "CIVIL_ENG", "requirements"]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 404\", function () {",
+							"    pm.response.to.have.status(404);",
 							"});"
 						],
 						"type": "text/javascript"

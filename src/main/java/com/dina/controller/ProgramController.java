@@ -1,6 +1,6 @@
 package com.dina.controller;
 
-import com.dina.model.DegreeProgram;
+import com.dina.model.DegreeRequirements;
 import com.dina.service.DegreeProgramService;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
@@ -32,22 +32,32 @@ public final class ProgramController {
         this.degreeProgramService = degreeProgramService;
     }
 
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude Opus 5.5] Input validation and response type
+    // The method below was written with AI assistance.
+    // -------------------------------------------------------------------------
+
     /**
      * Retrieves degree requirements by program identifier.
      *
      * @param programId degree program identifier (e.g., CS_BS)
-     * @param catalogYear optional catalog year
-     * @return degree requirements or 404 NOT_FOUND
+     * @param catalogYear optional catalog year; must be positive
+     * @return degree requirements, 400 BAD_REQUEST for invalid input,
+     *         or 404 NOT_FOUND if no applicable version exists
      */
     @GetMapping("/{programId}/requirements")
-    public ResponseEntity<DegreeProgram> getProgramRequirements(
+    public ResponseEntity<DegreeRequirements> getProgramRequirements(
             @PathVariable final String programId,
             @RequestParam(required = false) final Integer catalogYear
     ) {
-        final Optional<DegreeProgram> optProgram =
+        if (programId == null || programId.isBlank()
+                || (catalogYear != null && catalogYear <= 0)) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
+        final Optional<DegreeRequirements> optRequirements =
                 degreeProgramService.getProgramRequirements(
                         programId, catalogYear);
-        return optProgram.map(ResponseEntity::ok)
+        return optRequirements.map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.status(
                         HttpStatus.NOT_FOUND).build());
     }
