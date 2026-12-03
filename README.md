@@ -9,7 +9,10 @@
 
 DINA is a backend microservice engineered to ingest academic curriculum rules, evaluate student transcripts against prerequisite graphs, detect scheduling collisions, and simulate valid multi-semester degree completion pathways. 
 
-The service maintains its own persistent, thread-safe academic datastore containing course catalog metadata (credit values, minimum passing grades, semester offering schedules, and meeting times) and degree program requirement specifications. DINA has no end-user UI; it exposes its capabilities exclusively as programmatic REST endpoints to external clients (e.g., registrar batch degree verification systems and corporate tuition reimbursement verification portals).
+The HTTP endpoints read course and degree data from the in-memory
+`AcademicDataStore`. The local PostgreSQL database stores the migrated mock
+fixtures, but the application does not query it. DINA has no end-user UI and
+exposes REST endpoints to external clients.
 
 ---
 
@@ -335,6 +338,25 @@ Retrieves the curricular rules, core requirements, and elective tracks for a deg
 ```
 The service will start on port `8080`. Verify with `curl http://localhost:8080/courses`.
 
+### Run the local PostgreSQL migrations
+
+Start PostgreSQL, then apply pending migrations:
+```bash
+docker compose up -d db
+docker compose run --rm migrate migrate
+```
+
+PostgreSQL binds to `127.0.0.1:5433`. Compose defaults the database name,
+user, and password to `dina` for local development only. Set `POSTGRES_DB`,
+`POSTGRES_USER`, or `POSTGRES_PASSWORD` to use other local values.
+
+Run `./scripts/verify-db-migrations.sh` to apply migrations twice and check
+the fixture counts and rows. The script starts PostgreSQL if needed and
+keeps its data volume.
+
+The HTTP endpoints still use `AcademicDataStore`. Starting PostgreSQL and
+applying migrations do not connect the application to the database.
+
 ### Run Unit Tests
 ```bash
 ./gradlew test
@@ -413,14 +435,8 @@ In accordance with course guidelines for team projects, team DINA utilized "huma
   - **Total Tokens Used:** **~165,000 tokens** across all tools (Scaffolding: 28k, Domain models: 35k, Services: 38k, Unit & Mock testing: 44k, API tests & docs: 20k). See breakdown in [`docs/ai_usage_log.md`](docs/ai_usage_log.md).
 
 ## 10. TODOs
-- Migrate data to PostgreSQL. Can use Docker for local dev. Some of the tables can be:
-  - University: ID, name, location (All other tables will have a university_id column)
-  - Courses: ID, title, dept, credits, passing grades
-  - Prereqs: course - course relationship
-  - Offerings: course, semester, academic year
-  - Degree: program ID, name, catalog year, total credits
-  - Degree reqs: required courses, electives, credit rules
-  - Req relationship: groups (i.e. breadth/depth), prereq/coreq
+- Connect the application repositories to PostgreSQL. The endpoints still use
+  `AcademicDataStore`.
 - Endpoints:
   - POST /plans/generate
   - GET /plans/compare
