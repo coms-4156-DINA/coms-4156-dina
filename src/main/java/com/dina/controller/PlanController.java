@@ -3,12 +3,17 @@ package com.dina.controller;
 import com.dina.model.CompletedCourse;
 import com.dina.model.PlanComparisonRequest;
 import com.dina.model.PlanComparisonResult;
+import com.dina.model.PlanGenerationRequest;
+import com.dina.model.PlanGenerationResult;
 import com.dina.model.ScheduleValidationRequest;
 import com.dina.model.ScheduleValidationResult;
 import com.dina.service.PlanComparisonService;
+import com.dina.service.PlanGenerationService;
 import com.dina.service.PlanValidationService;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 //import org.springframework.web.bind.annotation.GetMapping;
@@ -19,9 +24,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Controller exposing Operation 2 (validate a proposed semester schedule)
- * and Operation 5 (compare alternative plans).
-*/
+ * Controller exposing Operation 2 (validate a proposed semester schedule),
+ * Operation 4 (generate valid candidate semester plans), and Operation 5
+ * (compare alternative plans).
+ */
 @RestController
 @RequestMapping("/plans")
 public final class PlanController {
@@ -35,18 +41,28 @@ public final class PlanController {
     /** service comparing alternative plans. */
     private final PlanComparisonService planComparisonService;
 
+    /** service generating candidate semester plans. */
+    private final PlanGenerationService planGenerationService;
+
     /**
      * constructs PlanController with injected services.
      *
      * @param planValidationService plan validation service
      * @param planComparisonService plan comparison service
+     * @param planGenerationService plan generation service
      */
+    @SuppressFBWarnings(
+            value = "EI_EXPOSE_REP2",
+            justification = "Spring-injected stateless singleton service bean"
+    )
     public PlanController(
             final PlanValidationService planValidationService,
-            final PlanComparisonService planComparisonService
+            final PlanComparisonService planComparisonService,
+            final PlanGenerationService planGenerationService
     ) {
         this.planValidationService = planValidationService;
         this.planComparisonService = planComparisonService;
+        this.planGenerationService = planGenerationService;
     }
 
     /**
@@ -86,6 +102,31 @@ public final class PlanController {
             return ResponseEntity.ok(
                     planComparisonService.comparePlans(request));
         } catch (final IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] Operation 4 generate plans endpoint
+    // -------------------------------------------------------------------------
+
+    /**
+     * Generates one or more valid semester-by-semester candidate plans.
+     *
+     * @param request JSON request payload
+     * @return generated candidate plans and constraint explanations, 400 if
+     *         request parameters are invalid, or 404 if program is not found
+     */
+    @PostMapping("/generate")
+    public ResponseEntity<PlanGenerationResult> generatePost(
+            @RequestBody final PlanGenerationRequest request
+    ) {
+        try {
+            return ResponseEntity.ok(
+                    planGenerationService.generatePlan(request));
+        } catch (final IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        } catch (final NoSuchElementException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
     }

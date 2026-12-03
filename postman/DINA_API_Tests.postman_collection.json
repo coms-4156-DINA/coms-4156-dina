@@ -2,7 +2,7 @@
 	"info": {
 		"_postman_id": "dina-api-test-suite-v1",
 		"name": "DINA Academic Planning Service Test Suite",
-		"description": "Automated Postman test suite exercising MVP endpoints for DINA: GET /courses, GET /plans/validate, POST /plans/validate, GET /degree-audit, POST /degree-audit, and GET /programs/{id}/requirements.",
+		"description": "Automated Postman test suite exercising endpoints for DINA: GET /courses, POST /plans/validate, POST /plans/generate, POST /plans/compare, POST /degree-audit, and GET /programs/{id}/requirements.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"item": [
@@ -335,12 +335,195 @@
 					}
 				}
 			]
+		},
+		{
+			"name": "11. Generate Plan - Valid CS_BS Multi-Semester Plan",
+			"request": {
+				"method": "POST",
+				"header": [
+					{"key": "Content-Type", "value": "application/json"}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"programId\": \"CS_BS\",\n    \"catalogYear\": 2026,\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2026\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3203\", \"term\": \"SPRING2026\", \"grade\": \"A\", \"credits\": 4},\n        {\"courseId\": \"COMSW3827\", \"term\": \"SPRING2026\", \"grade\": \"A\", \"credits\": 3}\n    ],\n    \"semestersRemaining\": 3,\n    \"startTerm\": \"FALL2026\",\n    \"minCreditsPerSemester\": 3,\n    \"maxCreditsPerSemester\": 12,\n    \"preferredDepartments\": [\"MATH\"],\n    \"courseLoad\": \"BALANCED\",\n    \"maxPlans\": 3\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/plans/generate",
+					"host": ["{{baseUrl}}"],
+					"path": ["plans", "generate"]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 200\", function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"pm.test(\"Candidate plans generated with CandidatePlan structure\", function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData.programId).to.eql(\"CS_BS\");",
+							"    pm.expect(jsonData.catalogYear).to.eql(2026);",
+							"    pm.expect(jsonData.plans).to.be.an(\"array\");",
+							"    pm.expect(jsonData.plans.length).to.be.at.least(2);",
+							"    pm.expect(jsonData.plans[0]).to.have.property(\"planId\");",
+							"    pm.expect(jsonData.plans[0].semesters).to.be.an(\"array\").that.is.not.empty;",
+							"    pm.expect(jsonData.remainingUnscheduledCourses).to.eql([]);",
+							"    pm.collectionVariables.set(\"generatedPlans\", JSON.stringify(jsonData.plans));",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "12. Generate Plan -> Compare Generated Plans (Op 4 to Op 5)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{"key": "Content-Type", "value": "application/json"}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"programId\": \"CS_BS\",\n    \"catalogYear\": 2026,\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2026\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3203\", \"term\": \"SPRING2026\", \"grade\": \"A\", \"credits\": 4},\n        {\"courseId\": \"COMSW3827\", \"term\": \"SPRING2026\", \"grade\": \"A\", \"credits\": 3}\n    ],\n    \"plans\": {{generatedPlans}}\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/plans/compare",
+					"host": ["{{baseUrl}}"],
+					"path": ["plans", "compare"]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 200\", function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"pm.test(\"All Op 4 generated plans are feasible in Op 5\", function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData.evaluations.length).to.be.at.least(2);",
+							"    jsonData.evaluations.forEach(function (ev) {",
+							"        pm.expect(ev.feasible).to.be.true;",
+							"        pm.expect(ev.issues).to.eql([]);",
+							"    });",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "13. Generate Plan - Valid CS_MS Completable",
+			"request": {
+				"method": "POST",
+				"header": [
+					{"key": "Content-Type", "value": "application/json"}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"programId\": \"CS_MS\",\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2023\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3157\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 4},\n        {\"courseId\": \"COMSW3827\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"TRANSFER_1\", \"term\": \"SPRING2025\", \"grade\": \"A\", \"credits\": 11}\n    ],\n    \"semestersRemaining\": 2,\n    \"maxCreditsPerSemester\": 12\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/plans/generate",
+					"host": ["{{baseUrl}}"],
+					"path": ["plans", "generate"]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 200\", function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"pm.test(\"Degree is completable\", function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData.degreeCompletable).to.be.true;",
+							"    pm.expect(jsonData.plans.length).to.be.at.least(1);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "14. Generate Plan - Invalid Semesters Boundary (400)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{"key": "Content-Type", "value": "application/json"}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"programId\": \"CS_BS\",\n    \"semestersRemaining\": 0\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/plans/generate",
+					"host": ["{{baseUrl}}"],
+					"path": ["plans", "generate"]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 400\", function () {",
+							"    pm.response.to.have.status(400);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "15. Generate Plan - Unknown Program (404)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{"key": "Content-Type", "value": "application/json"}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"programId\": \"CIVIL_ENG\",\n    \"semestersRemaining\": 2\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/plans/generate",
+					"host": ["{{baseUrl}}"],
+					"path": ["plans", "generate"]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 404\", function () {",
+							"    pm.response.to.have.status(404);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
 		}
 	],
 	"variable": [
 		{
 			"key": "baseUrl",
 			"value": "http://localhost:8080"
+		},
+		{
+			"key": "generatedPlans",
+			"value": "[]"
 		}
 	]
 }
