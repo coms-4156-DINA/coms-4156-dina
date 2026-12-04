@@ -7,6 +7,8 @@ import com.dina.model.ScheduleValidationResult;
 import com.dina.model.ValidationIssue;
 import com.dina.repository.CourseRepository;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -22,6 +24,10 @@ public final class PlanValidationService {
 
     /** Maximum allowed credits per semester term. */
     public static final int MAX_CREDITS_PER_SEMESTER = 18;
+
+    /** Parses meeting-time hours with one or two digits. */
+    private static final DateTimeFormatter TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("H:mm");
 
     /** Course repository for catalog lookups. */
     private final CourseRepository courseRepository;
@@ -237,19 +243,28 @@ public final class PlanValidationService {
                 final String[] firstTimes = first[1].split("-", 2);
                 final String[] secondTimes = second[1].split("-", 2);
                 if (firstTimes.length < 2 || secondTimes.length < 2) {
+                    if (t1.equals(t2)) {
+                        return true;
+                    }
                     continue;
                 }
-                final LocalTime firstStart =
-                        LocalTime.parse(firstTimes[0]);
-                final LocalTime firstEnd =
-                        LocalTime.parse(firstTimes[1]);
-                final LocalTime secondStart =
-                        LocalTime.parse(secondTimes[0]);
-                final LocalTime secondEnd =
-                        LocalTime.parse(secondTimes[1]);
-                if (firstStart.isBefore(secondEnd)
-                        && secondStart.isBefore(firstEnd)) {
-                    return true;
+                try {
+                    final LocalTime firstStart =
+                            LocalTime.parse(firstTimes[0], TIME_FORMATTER);
+                    final LocalTime firstEnd =
+                            LocalTime.parse(firstTimes[1], TIME_FORMATTER);
+                    final LocalTime secondStart =
+                            LocalTime.parse(secondTimes[0], TIME_FORMATTER);
+                    final LocalTime secondEnd =
+                            LocalTime.parse(secondTimes[1], TIME_FORMATTER);
+                    if (firstStart.isBefore(secondEnd)
+                            && secondStart.isBefore(firstEnd)) {
+                        return true;
+                    }
+                } catch (final DateTimeParseException e) {
+                    if (t1.equals(t2)) {
+                        return true;
+                    }
                 }
             }
         }
