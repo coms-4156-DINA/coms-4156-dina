@@ -35,7 +35,8 @@ CREATE TABLE course_prerequisite (
 CREATE TABLE course_offering_pattern (
     university_id text NOT NULL,
     course_id text NOT NULL,
-    semester text NOT NULL CHECK (semester IN ('FALL', 'SPRING')),
+    semester text NOT NULL
+        CHECK (semester IN ('FALL', 'SPRING', 'SUMMER')),
     PRIMARY KEY (university_id, course_id, semester),
     FOREIGN KEY (university_id, course_id)
         REFERENCES course (university_id, course_id)
