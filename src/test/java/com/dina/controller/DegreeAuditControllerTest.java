@@ -1,13 +1,11 @@
 package com.dina.controller;
 
 import static org.mockito.ArgumentMatchers.any;
-// import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// import com.dina.model.DegreeAuditRequest;
 import com.dina.model.DegreeAuditResult;
 import com.dina.service.DegreeAuditService;
 import java.util.Collections;
@@ -60,5 +58,47 @@ public final class DegreeAuditControllerTest {
                         .content(payload))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.programId").value("CS_MS"));
+    }
+
+    /**
+     * Tests a null program identifier returns 400.
+     *
+     * @throws Exception if request fails
+     */
+    @Test
+    public void testAuditPostNullProgramId() throws Exception {
+        mockMvc.perform(post("/degree-audit")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"programId\":null}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    /**
+     * Tests a blank program identifier returns 400.
+     *
+     * @throws Exception if request fails
+     */
+    @Test
+    public void testAuditPostBlankProgramId() throws Exception {
+        mockMvc.perform(post("/degree-audit")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"programId\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    /**
+     * Tests an unknown program identifier returns 404.
+     *
+     * @throws Exception if request fails
+     */
+    @Test
+    public void testAuditPostUnknownProgramId() throws Exception {
+        when(degreeAuditService.auditDegreeProgress(any()))
+                .thenThrow(new IllegalArgumentException("Unknown program"));
+
+        mockMvc.perform(post("/degree-audit")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"programId\":\"UNKNOWN\"}"))
+                .andExpect(status().isNotFound());
     }
 }

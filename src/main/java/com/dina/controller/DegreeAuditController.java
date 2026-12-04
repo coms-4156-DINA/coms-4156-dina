@@ -41,7 +41,8 @@ public final class DegreeAuditController {
     public ResponseEntity<DegreeAuditResult> auditPost(
             @RequestBody final DegreeAuditRequest request
     ) {
-        if (request == null || request.getProgramId() == null) {
+        if (request == null || request.getProgramId() == null
+                || request.getProgramId().isBlank()) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
         try {
