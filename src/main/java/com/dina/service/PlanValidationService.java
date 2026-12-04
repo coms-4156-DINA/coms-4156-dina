@@ -6,6 +6,9 @@ import com.dina.model.ScheduleValidationRequest;
 import com.dina.model.ScheduleValidationResult;
 import com.dina.model.ValidationIssue;
 import com.dina.repository.CourseRepository;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -21,6 +24,10 @@ public final class PlanValidationService {
 
     /** Maximum allowed credits per semester term. */
     public static final int MAX_CREDITS_PER_SEMESTER = 18;
+
+    /** Parses meeting-time hours with one or two digits. */
+    private static final DateTimeFormatter TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("H:mm");
 
     /** Course repository for catalog lookups. */
     private final CourseRepository courseRepository;
@@ -213,12 +220,51 @@ public final class PlanValidationService {
     }
 
     private boolean hasTimeConflict(final Course c1, final Course c2) {
-        // TODO right now this compares literal strings
-        // Need to split into day of the week and time to make comparison
         for (final String t1 : c1.getMeetingTimes()) {
             for (final String t2 : c2.getMeetingTimes()) {
-                if (t1 != null && t1.equalsIgnoreCase(t2)) {
-                    return true;
+                if (t1 == null || t2 == null) {
+                    continue;
+                }
+                final String[] first = t1.trim().split("\\s+", 2);
+                final String[] second = t2.trim().split("\\s+", 2);
+                if (first.length < 2 || second.length < 2) {
+                    continue;
+                }
+                boolean sameDay = false;
+                for (int i = 0; i < first[0].length(); i++) {
+                    if (second[0].indexOf(first[0].charAt(i)) >= 0) {
+                        sameDay = true;
+                        break;
+                    }
+                }
+                if (!sameDay) {
+                    continue;
+                }
+                final String[] firstTimes = first[1].split("-", 2);
+                final String[] secondTimes = second[1].split("-", 2);
+                if (firstTimes.length < 2 || secondTimes.length < 2) {
+                    if (t1.equals(t2)) {
+                        return true;
+                    }
+                    continue;
+                }
+                try {
+                    final LocalTime firstStart =
+                            LocalTime.parse(firstTimes[0], TIME_FORMATTER);
+                    final LocalTime firstEnd =
+                            LocalTime.parse(firstTimes[1], TIME_FORMATTER);
+                    final LocalTime secondStart =
+                            LocalTime.parse(secondTimes[0], TIME_FORMATTER);
+                    final LocalTime secondEnd =
+                            LocalTime.parse(secondTimes[1], TIME_FORMATTER);
+                    if (firstStart.isBefore(secondEnd)
+                            && secondStart.isBefore(firstEnd)) {
+                        return true;
+                    }
+                } catch (final DateTimeParseException e) {
+                    if (t1.equals(t2)) {
+                        return true;
+                    }
                 }
             }
         }

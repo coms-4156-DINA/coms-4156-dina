@@ -9,7 +9,10 @@
 
 DINA is a backend microservice engineered to ingest academic curriculum rules, evaluate student transcripts against prerequisite graphs, detect scheduling collisions, and simulate valid multi-semester degree completion pathways. 
 
-The service maintains its own persistent, thread-safe academic datastore containing course catalog metadata (credit values, minimum passing grades, semester offering schedules, and meeting times) and degree program requirement specifications. DINA has no end-user UI; it exposes its capabilities exclusively as programmatic REST endpoints to external clients (e.g., registrar batch degree verification systems and corporate tuition reimbursement verification portals).
+The HTTP endpoints read course and degree data from the in-memory
+`AcademicDataStore`. The local PostgreSQL database stores the migrated mock
+fixtures, but the application does not query it. DINA has no end-user UI and
+exposes REST endpoints to external clients.
 
 ---
 
@@ -19,8 +22,8 @@ The service maintains its own persistent, thread-safe academic datastore contain
 | :--- | :--- | :--- |
 | **Dwarakesh Baraneetharan** | `db3881` | Project scaffold & architecture, Gradle build tooling, Checkstyle, JaCoCo, SpotBugs, CI workflow, Postman test suite, documentation, and integration |
 | **Ismael Hernandez** | `ih2427` | Operation 1: Search and retrieve courses (`GET /courses`, `GET /courses/{courseId}`) |
-| **Anh Nguyen** | `ahn2130` | Operation 2: Validate proposed semester schedule (`GET /plans/validate`, `POST /plans/validate`) |
-| **Nicolas Tabet** | `nt2773` | Operation 3: Calculate degree progress (`GET /degree-audit`, `POST /degree-audit`) |
+| **Anh Nguyen** | `ahn2130` | Operation 2: Validate proposed semester schedule (`POST /plans/validate`) |
+| **Nicolas Tabet** | `nt2773` | Operation 3: Calculate degree progress (`POST /degree-audit`) |
 
 ### Project Management Tracking
 All milestone tasks, issues, and member assignments are tracked via GitHub Issues in our repository:
@@ -90,16 +93,12 @@ Retrieves detailed metadata for a specific course by its unique course ID.
 
 ---
 
-### 3.3 Validate Proposed Semester Schedule — `GET /plans/validate` & `POST /plans/validate`
-Evaluates a candidate schedule against prerequisite requirements, duplicate course restrictions, semester term offerings, schedule time collisions, and maximum credit limits (18 credits). Supports both GET (with query parameters or body) and POST (with JSON payload).
+### 3.3 Validate Proposed Semester Schedule — `POST /plans/validate`
+Evaluates a candidate schedule against prerequisite requirements, duplicate course restrictions, semester term offerings, schedule time collisions, and maximum credit limits (18 credits). Submit the schedule as a JSON payload.
 
-- **HTTP Method:** `GET` or `POST`
+- **HTTP Method:** `POST`
 - **Path:** `/plans/validate`
-- **Parameters (GET Query):**
-  - `courseIds` *(comma-separated strings)*: Proposed courses for the semester.
-  - `targetTerm` *(string)*: Target semester (e.g., `FALL2026`).
-  - `completedCourses` *(comma-separated strings, optional)*: Courses completed in prior terms.
-- **Request Body (JSON for POST or GET):**
+- **Request Body (JSON):**
   ```json
   {
     "courseIds": ["COMSW3134", "COMSW3203"],
@@ -114,6 +113,44 @@ Evaluates a candidate schedule against prerequisite requirements, duplicate cour
     "currentEnrollment": [],
     "targetTerm": "FALL2026"
   }
+  ```
+- **Example Requests:**
+  ```bash
+  # Valid schedule: COMSW1004 satisfies COMSW3134's prerequisite.
+  curl -X POST http://localhost:8080/plans/validate \
+    -H "Content-Type: application/json" \
+    -d '{
+      "courseIds": ["COMSW3134"],
+      "completedCourses": [
+        {"courseId": "COMSW1004", "term": "FALL2025",
+         "grade": "A", "credits": 3}
+      ],
+      "currentEnrollment": [],
+      "targetTerm": "FALL2026"
+    }'
+
+  # Unmet prerequisite: COMSW4118 requires COMSW3157 and COMSW3827.
+  curl -X POST http://localhost:8080/plans/validate \
+    -H "Content-Type: application/json" \
+    -d '{
+      "courseIds": ["COMSW4118"],
+      "completedCourses": [],
+      "currentEnrollment": [],
+      "targetTerm": "FALL2026"
+    }'
+
+  # Time conflict: both courses meet MW 10:10-11:25.
+  curl -X POST http://localhost:8080/plans/validate \
+    -H "Content-Type: application/json" \
+    -d '{
+      "courseIds": ["COMSW1004", "COMSW4156"],
+      "completedCourses": [
+        {"courseId": "COMSW3157", "term": "SPRING2026",
+         "grade": "A", "credits": 4}
+      ],
+      "currentEnrollment": [],
+      "targetTerm": "FALL2026"
+    }'
   ```
 - **Side Effects:** None (read-only evaluation).
 - **Status Codes:**
@@ -139,16 +176,12 @@ Evaluates a candidate schedule against prerequisite requirements, duplicate cour
 
 ---
 
-### 3.4 Calculate Degree Progress — `GET /degree-audit` & `POST /degree-audit`
+### 3.4 Calculate Degree Progress — `POST /degree-audit`
 Maps a student's transcript against degree program requirements and calculates completed requirements, outstanding core requirements, and remaining credit deficits.
 
-- **HTTP Method:** `GET` or `POST`
+- **HTTP Method:** `POST`
 - **Path:** `/degree-audit`
-- **Parameters (GET Query):**
-  - `programId` *(string, required)*: Degree program identifier (e.g., `CS_BS`, `CS_MS`).
-  - `catalogYear` *(integer, optional)*: Catalog year (e.g., `2026`).
-  - `completedCourses` *(comma-separated strings, optional)*: Completed course codes.
-- **Request Body (JSON for POST or GET):**
+- **Request Body (JSON):**
   ```json
   {
     "programId": "CS_MS",
@@ -258,8 +291,8 @@ Retrieves the curricular rules, core requirements, and elective tracks for a deg
 ## 4. Call-Order Constraints & Usage Scenarios
 
 ### Ordering Constraints
-1. **Catalog Awareness Before Schedule Validation:** Calling programs should query `GET /courses` to retrieve available courses and meeting times before submitting schedules to `GET /plans/validate`.
-2. **Requirements Ingestion Before Degree Auditing:** Calling programs should verify available degree requirements via `GET /programs/{programId}/requirements` prior to invoking `GET /degree-audit`.
+1. **Catalog Awareness Before Schedule Validation:** Calling programs should query `GET /courses` to retrieve available courses and meeting times before submitting schedules to `POST /plans/validate`.
+2. **Requirements Ingestion Before Degree Auditing:** Calling programs should verify available degree requirements via `GET /programs/{programId}/requirements` prior to invoking `POST /degree-audit`.
 3. **Stateless Idempotency:** None of the evaluation endpoints modify student datastores on the server; clients are expected to maintain transcript state between audits.
 
 ### Correct Usage Scenario (Happy Path)
@@ -279,7 +312,7 @@ Retrieves the curricular rules, core requirements, and elective tracks for a deg
    - **Invocation:** Client submits a schedule containing 7 three-credit courses (21 credits total).
    - **Why it fails:** Total credits exceed the maximum semester credit ceiling of 18. The service flags `CREDIT_LIMIT_EXCEEDED`.
 4. **Missing Program in Degree Audit:**
-   - **Invocation:** Client calls `GET /degree-audit?programId=ASTRONOMY_PHD`.
+   - **Invocation:** Client calls `POST /degree-audit` with `programId: "ASTRONOMY_PHD"`.
    - **Why it fails:** Program does not exist in datastore. Returns `404 NOT FOUND`.
 5. **Catalog Year Before Any Program Version:**
    - **Invocation:** Client calls `GET /programs/CS_BS/requirements?catalogYear=2020`.
@@ -304,6 +337,25 @@ Retrieves the curricular rules, core requirements, and elective tracks for a deg
 ./gradlew bootRun
 ```
 The service will start on port `8080`. Verify with `curl http://localhost:8080/courses`.
+
+### Run the local PostgreSQL migrations
+
+Start PostgreSQL, then apply pending migrations:
+```bash
+docker compose up -d db
+docker compose run --rm migrate migrate
+```
+
+PostgreSQL binds to `127.0.0.1:5433`. Compose defaults the database name,
+user, and password to `dina` for local development only. Set `POSTGRES_DB`,
+`POSTGRES_USER`, or `POSTGRES_PASSWORD` to use other local values.
+
+Run `./scripts/verify-db-migrations.sh` to apply migrations twice and check
+the fixture counts and rows. The script starts PostgreSQL if needed and
+keeps its data volume.
+
+The HTTP endpoints still use `AcademicDataStore`. Starting PostgreSQL and
+applying migrations do not connect the application to the database.
 
 ### Run Unit Tests
 ```bash
@@ -382,3 +434,8 @@ In accordance with course guidelines for team projects, team DINA utilized "huma
 - **Token Consumption Metrics (for University Data Collection):**
   - **Total Tokens Used:** **~165,000 tokens** across all tools (Scaffolding: 28k, Domain models: 35k, Services: 38k, Unit & Mock testing: 44k, API tests & docs: 20k). See breakdown in [`docs/ai_usage_log.md`](docs/ai_usage_log.md).
 
+## 10. TODOs
+- Connect the application repositories to PostgreSQL. The endpoints still use
+  `AcademicDataStore`.
+- Endpoints:
+  - POST /plans/generate
