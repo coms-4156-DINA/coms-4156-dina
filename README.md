@@ -439,5 +439,3 @@ In accordance with course guidelines for team projects, team DINA utilized "huma
   `AcademicDataStore`.
 - Endpoints:
   - POST /plans/generate
-  - GET /plans/compare
-  - GET /programs/{programID}/requirements
