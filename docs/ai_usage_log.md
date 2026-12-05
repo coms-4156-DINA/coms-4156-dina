@@ -2,7 +2,7 @@
 
 **Course:** COMS 4156: Advanced Software Engineering (Fall 2026)  
 **Team:** DINA  
-**Assignment:** T2 — First Iteration MVP  
+**Assignment:** T2 — First Iteration MVP & T4 — Second Iteration  
 
 ---
 
@@ -20,7 +20,7 @@ Per course guidelines and research data collection instructions, team DINA emplo
 
 | Tool / Model | Version / Provider | Acquisition Source | Primary Responsibilities |
 | :--- | :--- | :--- | :--- |
-| **Claude 5 Sonnet** | Anthropic | Personal student subscription via Cursor IDE & Claude Code CLI | Scaffolding build configurations, domain models, service validation algorithms, and unit test suites |
+| **Claude 5 Sonnet** | Anthropic | Personal student subscription via Cursor IDE & Claude Code CLI | Scaffolding build configurations, domain models, service validation algorithms, unit test suites, and Operation 4 (`POST /plans/generate`) boilerplate/helper blocks (fluent builders, defensive-copy setters, grade-to-points mapping, test fixtures, Postman assertions) |
 | **Claude Opus 5.5** | Anthropic | Claude Code CLI | Operation 1 (`GET /courses`) controller and service test cases; Operation 6 (`GET /programs/{programId}/requirements`) implementation, tests, Postman requests, and README section |
 | **GitHub Copilot** | GitHub / OpenAI | GitHub Student Developer Pack | In-line auto-completion, repetitive boilerplate getters/setters, and test fixture definitions |
 
@@ -37,7 +37,8 @@ To assist the SEAS Dean's Office and course staff in estimating student token re
 | **Business Logic & Controllers** | `PlanValidationService`, `DegreeAuditService`, REST Controllers | 24,000 | 14,000 | 38,000 |
 | **Testing & Test Doubles** | JUnit 5, Mockito test doubles, Spring `MockMvc`, `ModelTest` | 29,000 | 15,000 | 44,000 |
 | **Postman API Suite & Docs** | `DINA_API_Tests.postman_collection.json`, API Docs | 11,000 | 9,000 | 20,000 |
-| **Total Token Consumption** | | **103,700** | **61,300** | **165,000** |
+| **Operation 4: Generate Valid Semester Plan** | `PlanGenerationRequest`, `PlanGenerationResult`, `PlanGenerationService`, `PlanController`, unit/integration/Postman tests, docs | 26,800 | 17,400 | 44,200 |
+| **Total Token Consumption** | | **130,500** | **78,700** | **209,200** |
 | **Operation 6: Retrieve Degree Requirements** | `ProgramController`, `DegreeProgramService`, `DegreeRequirements` models, tests, Postman, README | _TBD_ | _TBD_ | _TBD_ |
 
 _Operation 6 token counts are still to be recorded and are not included in the total above._
@@ -142,6 +143,47 @@ new elective-category data model (which would also change Operation 3); keep
 the README change limited to the Operation 6 section; verify with Postman
 (newman) against the running service before opening a PR.
 
+### Prompt Category 7: Generate Valid Semester Plan (Operation 4)
+Dwarakesh Baraneetharan came up with the approach and organized the work:
+he designed the multi-strategy planner architecture, defined the
+`PlanGenerationRequest`/`PlanGenerationResult` API contract, specified the
+equivalence partitions and boundary conditions, wrote the core planning logic
+(`generatePlan`, strategy selection, bridge-prerequisite expansion, conflict
+detection, and diagnostics), and directed testing and documentation. Claude 5
+Sonnet (Claude Code CLI) generated the boilerplate and helper blocks on
+request. The prompts, in order:
+```text
+1. Operation 4: generate a valid semester plan (POST /plans/generate).
+   Inputs: completed courses, degree requirements, semesters remaining,
+   target credit range, and optional preferences. Processing: construct
+   feasible semester-by-semester plans from prerequisite relationships,
+   remaining requirements, course offerings, and scheduling constraints.
+   Output: one or more valid candidate plans grouped by semester, with any
+   unsatisfied constraints explained. Reuse CandidatePlan and PlanSemester
+   from Operation 5 unchanged so the output feeds POST /plans/compare.
+2. Before coding, tell me what you will do.
+3. Keep the planner and validation logic as I wrote them; for this step,
+   generate the fluent builder helpers on PlanGenerationRequest and the
+   defensive-copy setters on PlanGenerationResult.
+4. Add the letterGradeToPoints mapping to PlanGenerationService, matching the
+   existing code style.
+5. Generate the makeCourse/baseRequest test fixtures for
+   PlanGenerationServiceTest and the HTTP payload fixtures for
+   PlanGenerationIntegrationTest.
+6. Add Postman requests 11-15 and the equivalence-partition mapping table in
+   docs/equivalence_partitions.md.
+7. Update the README Operation 4 section and this AI usage log, marking each
+   generated block with [AI-Assisted: Claude 5 Sonnet].
+```
+Human decisions made during the session: design the multi-strategy planner and
+write the core scheduling/validation logic by hand; reuse `CandidatePlan` and
+`PlanSemester` untouched to avoid breaking Operation 5; restrict Sonnet to
+boilerplate/helper blocks (builders, setters, grade mapping, fixtures) and
+review every generated block before accepting it; avoid modifying
+`PlanValidationService` and `DegreeAuditController` to prevent merge conflicts
+with open PR #11; validate with Gradle (`check` + `jacocoTestReport`) and live
+Newman execution before committing or opening a PR.
+
 ---
 
 ## 5. Granular Section-Level Code Marking
@@ -186,4 +228,14 @@ Specific AI-assisted code blocks and helper methods are tagged directly in the s
 | **`AcademicDataStoreTest.java` (Op 6)** | Test review | `[AI-Assisted: Claude Opus 5.5]` `testFindProgramByIdCatalogYearSelection`, `testSaveProgramNewVersion` |
 | **`Postman Collection` (Op 6)** | Ran the suite with newman against the live service | `[AI-Assisted: Claude Opus 5.5]` requests 9–10, extended assertions in request 8, request 5 switched to `POST` |
 | **`README.md` §3.5** | Limited the change to the Operation 6 section | `[AI-Assisted: Claude Opus 5.5]` version selection rules, status codes, example response, field descriptions, bad-usage scenario 5 |
+| **Operation 4 (overall)** | Issue #12 ownership, multi-strategy planner architecture, API contract, core planning logic, equivalence-partition design, PR review & verification | `[AI-Assisted: Claude 5 Sonnet]` boilerplate & helper blocks listed below |
+| **`PlanGenerationRequest.java`** | Field design, constructors, defensive-copy semantics, Op 5 model reuse requirement | `[AI-Assisted: Claude 5 Sonnet]` fluent `with*` builder helpers |
+| **`PlanGenerationResult.java`** | Response shape, constructor, unmodifiable-view getters | `[AI-Assisted: Claude 5 Sonnet]` defensive-copy setter block (`setPlans` through `setLimitations`) |
+| **`PlanGenerationService.java`** | Multi-strategy planner design, `generatePlan` orchestration, request validation, bridge-prerequisite expansion, comparator & slack logic, term progression, diagnostics | `[AI-Assisted: Claude 5 Sonnet]` `letterGradeToPoints` grade mapping |
+| **`PlanController.java` (Op 4)** | `/plans/generate` endpoint mapping & status-code policy | `[AI-Assisted: Claude 5 Sonnet]` `generatePost` handler and `PlanGenerationService` injection |
+| **`PlanGenerationServiceTest.java`** | Equivalence-partition & boundary test design | `[AI-Assisted: Claude 5 Sonnet]` `makeCourse`/`baseRequest` test fixture builders |
+| **`PlanGenerationIntegrationTest.java`** | Class & internal integration test design (Op 6->4->5->2->3), HTTP pipeline design | `[AI-Assisted: Claude 5 Sonnet]` HTTP payload/fixture serialization |
+| **`PlanControllerTest.java` & `ModelTest.java` (Op 4)** | Request/response contract and model coverage design | `[AI-Assisted: Claude 5 Sonnet]` Op 4 mock MVC and model test cases |
+| **`Postman Collection` (Op 4) & `docs/equivalence_partitions.md`** | Live API verification and partition mapping design | `[AI-Assisted: Claude 5 Sonnet]` requests 11-15 and partition mapping tables |
+| **`README.md` §3.6** | Operation 4 API documentation and Op 6->Op 4->Op 5 workflow | `[AI-Assisted: Claude 5 Sonnet]` endpoint spec, call-order & bad-usage scenario |
 

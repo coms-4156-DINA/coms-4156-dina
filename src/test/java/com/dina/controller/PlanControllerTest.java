@@ -10,17 +10,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.dina.model.CandidatePlan;
 import com.dina.model.CompletedCourse;
 import com.dina.model.PlanComparisonResult;
 import com.dina.model.PlanEvaluation;
+import com.dina.model.PlanGenerationRequest;
+import com.dina.model.PlanGenerationResult;
+import com.dina.model.PlanSemester;
 import com.dina.model.ScheduleValidationRequest;
 import com.dina.model.ScheduleValidationResult;
 import com.dina.model.ValidationIssue;
 import com.dina.service.PlanComparisonService;
+import com.dina.service.PlanGenerationService;
 import com.dina.service.PlanValidationService;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +52,10 @@ public final class PlanControllerTest {
     /** Mocked PlanComparisonService. */
     @MockBean
     private PlanComparisonService planComparisonService;
+
+    /** Mocked PlanGenerationService. */
+    @MockBean
+    private PlanGenerationService planGenerationService;
 
     /**
      * Tests POST /plans/validate with JSON body.
@@ -263,6 +273,126 @@ public final class PlanControllerTest {
         mockMvc.perform(post("/plans/compare")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(COMPARE_PAYLOAD))
+                .andExpect(status().isNotFound());
+    }
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] POST /plans/generate controller tests
+    // -------------------------------------------------------------------------
+
+    /**
+     * Tests POST /plans/generate returns generated candidate plans and
+     * forwards all payload fields to the service.
+     *
+     * @throws Exception if request fails
+     */
+    @Test
+    public void testGeneratePostSuccessAndPayloadForwarding()
+            throws Exception {
+        final CandidatePlan plan = new CandidatePlan("BALANCED_PATH", List.of(
+                new PlanSemester("FALL2026", List.of("COMSW1004")),
+                new PlanSemester("SPRING2027", List.of("COMSW3134"))));
+        final PlanGenerationResult result = new PlanGenerationResult(
+                "CS_BS", 2026, false, List.of(plan),
+                List.of("COMSW3157"),
+                List.of("Insufficient semesters remaining."),
+                List.of("Generated 1 distinct plan."));
+        when(planGenerationService.generatePlan(any())).thenReturn(result);
+
+        final String payload = """
+                {
+                    "programId": "CS_BS",
+                    "catalogYear": 2026,
+                    "completedCourses": [
+                        {"courseId": "MATH1201", "term": "FALL2025",
+                         "grade": "A", "credits": 3}
+                    ],
+                    "inProgressCourses": ["COMSW1000"],
+                    "semestersRemaining": 2,
+                    "startTerm": "FALL2026",
+                    "minCreditsPerSemester": 3,
+                    "maxCreditsPerSemester": 15,
+                    "preferredDepartments": ["COMS"],
+                    "courseLoad": "BALANCED",
+                    "excludedCourses": ["COMSW4701"],
+                    "includeSummer": false,
+                    "maxPlans": 2
+                }
+                """;
+
+        mockMvc.perform(post("/plans/generate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.programId").value("CS_BS"))
+                .andExpect(jsonPath("$.catalogYear").value(2026))
+                .andExpect(jsonPath("$.degreeCompletable").value(false))
+                .andExpect(jsonPath("$.plans[0].planId")
+                        .value("BALANCED_PATH"))
+                .andExpect(jsonPath("$.plans[0].semesters[0].term")
+                        .value("FALL2026"))
+                .andExpect(jsonPath("$.plans[0].semesters[0].courseIds[0]")
+                        .value("COMSW1004"))
+                .andExpect(jsonPath("$.remainingUnscheduledCourses[0]")
+                        .value("COMSW3157"))
+                .andExpect(jsonPath("$.unsatisfiedConstraints[0]")
+                        .value("Insufficient semesters remaining."))
+                .andExpect(jsonPath("$.limitations[0]")
+                        .value("Generated 1 distinct plan."));
+
+        final ArgumentCaptor<PlanGenerationRequest> captor =
+                ArgumentCaptor.forClass(PlanGenerationRequest.class);
+        verify(planGenerationService).generatePlan(captor.capture());
+        final PlanGenerationRequest sent = captor.getValue();
+        assertEquals("CS_BS", sent.getProgramId());
+        assertEquals(2026, sent.getCatalogYear());
+        assertEquals(2, sent.getSemestersRemaining());
+        assertEquals("FALL2026", sent.getStartTerm());
+        assertEquals(3, sent.getMinCreditsPerSemester());
+        assertEquals(15, sent.getMaxCreditsPerSemester());
+        assertEquals(List.of("COMS"), sent.getPreferredDepartments());
+        assertEquals("BALANCED", sent.getCourseLoad());
+        assertEquals(List.of("COMSW4701"), sent.getExcludedCourses());
+        assertEquals(List.of("COMSW1000"), sent.getInProgressCourses());
+        assertEquals(2, sent.getMaxPlans());
+    }
+
+    /**
+     * Tests POST /plans/generate returns 400 when service rejects inputs
+     * or JSON is malformed.
+     *
+     * @throws Exception if request fails
+     */
+    @Test
+    public void testGeneratePostBadRequest() throws Exception {
+        mockMvc.perform(post("/plans/generate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"programId\": \"CS_BS\""))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(planGenerationService);
+
+        when(planGenerationService.generatePlan(any()))
+                .thenThrow(new IllegalArgumentException("Invalid bounds"));
+        mockMvc.perform(post("/plans/generate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"programId\": \"CS_BS\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    /**
+     * Tests POST /plans/generate returns 404 when program is not found.
+     *
+     * @throws Exception if request fails
+     */
+    @Test
+    public void testGeneratePostUnknownProgram() throws Exception {
+        when(planGenerationService.generatePlan(any()))
+                .thenThrow(new NoSuchElementException("Program not found"));
+
+        mockMvc.perform(post("/plans/generate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"programId\": \"UNKNOWN\", "
+                                + "\"semestersRemaining\": 2}"))
                 .andExpect(status().isNotFound());
     }
 }
