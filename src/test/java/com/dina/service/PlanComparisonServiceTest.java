@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.dina.model.CandidatePlan;
 import com.dina.model.CompletedCourse;
+import com.dina.model.DegreeAuditRequest;
 import com.dina.model.DegreeAuditResult;
 import com.dina.model.PlanComparisonRequest;
 import com.dina.model.PlanComparisonResult;
@@ -159,6 +160,116 @@ public final class PlanComparisonServiceTest {
                 PlanComparisonService.REQUIREMENTS_SATISFIED, "PLAN_1"),
                 result.getBestPlanByCriterion());
         assertEquals("CS_MS", result.getProgramId());
+    }
+
+    /**
+     * Tests an empty criteria list falls back to all three criteria and
+     * a plan with zero semesters is feasible, has no credits, and is
+     * audited on the transcript alone.
+     */
+    @Test
+    public void testComparePlansEmptyCriteriaAndEmptyPlan() {
+        when(planValidationService.validateSchedule(any())).thenReturn(
+                new ScheduleValidationResult(true, 3, List.of()));
+        when(degreeAuditService.auditDegreeProgress(any())).thenReturn(
+                new DegreeAuditResult("CS_MS", 3, 30, false, List.of(),
+                        List.of("COMSW4995"), List.of()));
+
+        final CompletedCourse prior =
+                new CompletedCourse("COMSW1004", "FALL2025", "A", 3);
+        final CandidatePlan empty = new CandidatePlan("EMPTY", List.of());
+        final CandidatePlan one = new CandidatePlan("ONE", List.of(
+                new PlanSemester("FALL2026", List.of("COMSW4156"))));
+
+        final PlanComparisonResult result = service.comparePlans(
+                new PlanComparisonRequest("CS_MS", 2026, List.of(prior),
+                        List.of(empty, one), List.of()));
+
+        final PlanEvaluation first = result.getEvaluations().get(0);
+        assertTrue(first.isFeasible());
+        assertEquals(0, first.getTotalCredits());
+        assertEquals(0, first.getCreditSpread());
+        assertEquals(List.of(), first.getCreditsPerSemester());
+        verify(planValidationService, times(1)).validateSchedule(any());
+
+        final ArgumentCaptor<DegreeAuditRequest> captor =
+                ArgumentCaptor.forClass(DegreeAuditRequest.class);
+        verify(degreeAuditService, times(2))
+                .auditDegreeProgress(captor.capture());
+        assertEquals(List.of(prior),
+                captor.getAllValues().get(0).getCompletedCourses());
+
+        assertEquals(List.of(
+                PlanComparisonService.REQUIREMENTS_SATISFIED,
+                PlanComparisonService.CREDIT_BALANCE,
+                PlanComparisonService.CONFLICTS),
+                List.copyOf(result.getBestPlanByCriterion().keySet()));
+    }
+
+    /**
+     * Tests that when every metric is equal the plan listed first wins
+     * each criterion.
+     */
+    @Test
+    public void testComparePlansFullTie() {
+        when(planValidationService.validateSchedule(any())).thenReturn(
+                new ScheduleValidationResult(true, 3, List.of()));
+        when(degreeAuditService.auditDegreeProgress(any())).thenReturn(
+                new DegreeAuditResult("CS_MS", 3, 30, false, List.of(),
+                        List.of("COMSW4995"), List.of()));
+
+        final List<PlanSemester> semesters = List.of(
+                new PlanSemester("FALL2026", List.of("COMSW4156")));
+        final PlanComparisonResult result = service.comparePlans(
+                new PlanComparisonRequest("CS_MS", 2026, null,
+                        List.of(new CandidatePlan("FIRST", semesters),
+                                new CandidatePlan("SECOND", semesters)),
+                        null));
+
+        assertEquals(Map.of(
+                PlanComparisonService.REQUIREMENTS_SATISFIED, "FIRST",
+                PlanComparisonService.CREDIT_BALANCE, "FIRST",
+                PlanComparisonService.CONFLICTS, "FIRST"),
+                result.getBestPlanByCriterion());
+    }
+
+    /**
+     * Tests that with more than two plans every plan is evaluated and
+     * the best plan can come after the first two.
+     */
+    @Test
+    public void testComparePlansThreePlans() {
+        final ValidationIssue conflict = new ValidationIssue(
+                "TIME_CONFLICT", "A", "B", "Conflict.");
+        when(planValidationService.validateSchedule(any())).thenReturn(
+                new ScheduleValidationResult(false, 6, List.of(conflict)),
+                new ScheduleValidationResult(true, 6, List.of()),
+                new ScheduleValidationResult(true, 6, List.of()));
+        when(degreeAuditService.auditDegreeProgress(any())).thenReturn(
+                new DegreeAuditResult("CS_MS", 6, 30, false, List.of(),
+                        List.of("C", "D"), List.of()),
+                new DegreeAuditResult("CS_MS", 6, 30, false, List.of(),
+                        List.of("C", "D"), List.of()),
+                new DegreeAuditResult("CS_MS", 6, 30, false, List.of(),
+                        List.of("D"), List.of()));
+
+        final PlanComparisonResult result = service.comparePlans(
+                new PlanComparisonRequest("CS_MS", 2026, null, List.of(
+                        new CandidatePlan("P1", List.of(new PlanSemester(
+                                "FALL2026", List.of("A", "B")))),
+                        new CandidatePlan("P2", List.of(new PlanSemester(
+                                "FALL2026", List.of("A", "C")))),
+                        new CandidatePlan("P3", List.of(new PlanSemester(
+                                "FALL2026", List.of("A", "D"))))),
+                        null));
+
+        assertEquals(3, result.getEvaluations().size());
+        verify(planValidationService, times(3)).validateSchedule(any());
+        assertEquals(Map.of(
+                PlanComparisonService.REQUIREMENTS_SATISFIED, "P3",
+                PlanComparisonService.CREDIT_BALANCE, "P2",
+                PlanComparisonService.CONFLICTS, "P2"),
+                result.getBestPlanByCriterion());
     }
 
     /**
