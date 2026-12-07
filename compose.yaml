@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dina}
+      POSTGRES_USER: ${POSTGRES_USER:-dina}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dina}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - academic-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  migrate:
+    image: flyway/flyway:10.22.0
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./src/main/resources/db/migration:/flyway/migrations:ro
+    environment:
+      FLYWAY_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-dina}
+      FLYWAY_USER: ${POSTGRES_USER:-dina}
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:-dina}
+      FLYWAY_LOCATIONS: filesystem:/flyway/migrations
+
+volumes:
+  academic-postgres-data:

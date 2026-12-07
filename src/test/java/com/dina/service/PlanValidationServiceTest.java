@@ -212,6 +212,36 @@ public final class PlanValidationServiceTest {
     }
 
     /**
+     * Tests time conflicts require a shared day and overlapping time.
+     */
+    @Test
+    public void testScheduleCollisionUsesDayAndTimeOverlap() {
+        final Course c1 = new Course(
+                "COURSE1", "COMS", 1, "First", 3,
+                Collections.emptyList()
+        ).withSemestersOffered(Collections.singletonList("FALL"))
+         .withMeetingTimes(Collections.singletonList("MW 10:10-11:25"));
+        final Course c2 = new Course(
+                "COURSE2", "COMS", 2, "Second", 3,
+                Collections.emptyList()
+        ).withSemestersOffered(Collections.singletonList("FALL"))
+         .withMeetingTimes(Collections.singletonList("TR 10:10-11:25"));
+        when(courseRepository.findCourseById("COURSE1")).thenReturn(
+                Optional.of(c1));
+        when(courseRepository.findCourseById("COURSE2")).thenReturn(
+                Optional.of(c2));
+
+        final ScheduleValidationResult result = service.validateSchedule(
+                new ScheduleValidationRequest(
+                        Arrays.asList("COURSE1", "COURSE2"),
+                        Collections.emptyList(),
+                        Collections.emptyList(),
+                        "FALL2026"));
+
+        assertTrue(result.isValid());
+    }
+
+    /**
      * Tests term unavailability flags TERM_UNAVAILABLE.
      */
     @Test
@@ -468,6 +498,123 @@ public final class PlanValidationServiceTest {
 
         assertTrue(result.isValid());
         assertEquals(6, result.getTotalCredits());
+    }
+
+    /**
+     * Tests one-digit hours are parsed when meeting intervals overlap.
+     */
+    @Test
+    public void testOneDigitHourOverlap() {
+        when(courseRepository.findCourseById("COURSE1")).thenReturn(
+                Optional.of(course("COURSE1", 3, Collections.emptyList(),
+                        "FALL", "MW 9:00-10:15")));
+        when(courseRepository.findCourseById("COURSE2")).thenReturn(
+                Optional.of(course("COURSE2", 3, Collections.emptyList(),
+                        "FALL", "MW 10:00-11:00")));
+
+        final ScheduleValidationResult result = service.validateSchedule(
+                request(Arrays.asList("COURSE1", "COURSE2"), "FALL2026"));
+
+        assertEquals(List.of("TIME_CONFLICT"), issueTypes(result));
+    }
+
+    /**
+     * Tests identical malformed meeting strings are treated as conflicts.
+     */
+    @Test
+    public void testIdenticalMalformedMeetingTimesConflict() {
+        when(courseRepository.findCourseById("COURSE1")).thenReturn(
+                Optional.of(course("COURSE1", 3, Collections.emptyList(),
+                        "FALL", "MW TBA-10:15")));
+        when(courseRepository.findCourseById("COURSE2")).thenReturn(
+                Optional.of(course("COURSE2", 3, Collections.emptyList(),
+                        "FALL", "MW TBA-10:15")));
+
+        final ScheduleValidationResult result = service.validateSchedule(
+                request(Arrays.asList("COURSE1", "COURSE2"), "FALL2026"));
+
+        assertEquals(List.of("TIME_CONFLICT"), issueTypes(result));
+    }
+
+    /**
+     * Tests single-token malformed times (e.g., TBA) still conflict
+     * case-insensitively.
+     */
+    @Test
+    public void testSingleTokenMalformedTimesConflict() {
+        when(courseRepository.findCourseById("COURSE1")).thenReturn(
+                Optional.of(course("COURSE1", 3, Collections.emptyList(),
+                        "FALL", "TBA")));
+        when(courseRepository.findCourseById("COURSE2")).thenReturn(
+                Optional.of(course("COURSE2", 3, Collections.emptyList(),
+                        "FALL", " tba ")));
+
+        final ScheduleValidationResult result = service.validateSchedule(
+                request(Arrays.asList("COURSE1", "COURSE2"), "FALL2026"));
+
+        assertEquals(List.of("TIME_CONFLICT"), issueTypes(result));
+    }
+
+    /**
+     * Tests reversed time intervals do not falsely trigger overlap conflicts.
+     */
+    @Test
+    public void testReversedTimeRangeDoesNotConflict() {
+        when(courseRepository.findCourseById("COURSE1")).thenReturn(
+                Optional.of(course("COURSE1", 3, Collections.emptyList(),
+                        "FALL", "MW 14:00-12:00")));
+        when(courseRepository.findCourseById("COURSE2")).thenReturn(
+                Optional.of(course("COURSE2", 3, Collections.emptyList(),
+                        "FALL", "MW 13:00-13:30")));
+
+        final ScheduleValidationResult result = service.validateSchedule(
+                request(Arrays.asList("COURSE1", "COURSE2"), "FALL2026"));
+
+        assertFalse(issueTypes(result).contains("TIME_CONFLICT"));
+    }
+
+    /**
+     * Tests that failed or withdrawn completed courses do not satisfy
+     * prerequisites and can be retaken without ALREADY_COMPLETED warnings.
+     */
+    @Test
+    public void testFailedCoursesDoNotSatisfyPrerequisites() {
+        when(courseRepository.findCourseById("COMSW3134")).thenReturn(
+                Optional.of(course("COMSW3134", 3,
+                        Collections.singletonList("COMSW1004"),
+                        "FALL", "TR 13:10-14:25")));
+        when(courseRepository.findCourseById("COMSW1004")).thenReturn(
+                Optional.of(course("COMSW1004", 3, Collections.emptyList(),
+                        "FALL", "MW 10:10-11:25")));
+
+        final ScheduleValidationRequest req = new ScheduleValidationRequest(
+                Arrays.asList("COMSW1004", "COMSW3134"),
+                Arrays.asList(
+                        new CompletedCourse("COMSW1004", "FALL2025", "F", 3)),
+                Collections.emptyList(),
+                "FALL2026");
+
+        final ScheduleValidationResult result = service.validateSchedule(req);
+
+        assertEquals(List.of("UNMET_PREREQUISITE"), issueTypes(result));
+    }
+
+    /**
+     * Tests differing malformed meeting strings do not conflict.
+     */
+    @Test
+    public void testDifferentMalformedMeetingTimesDoNotConflict() {
+        when(courseRepository.findCourseById("COURSE1")).thenReturn(
+                Optional.of(course("COURSE1", 3, Collections.emptyList(),
+                        "FALL", "MW TBA-10:15")));
+        when(courseRepository.findCourseById("COURSE2")).thenReturn(
+                Optional.of(course("COURSE2", 3, Collections.emptyList(),
+                        "FALL", "MW TBD-10:15")));
+
+        final ScheduleValidationResult result = service.validateSchedule(
+                request(Arrays.asList("COURSE1", "COURSE2"), "FALL2026"));
+
+        assertFalse(issueTypes(result).contains("TIME_CONFLICT"));
     }
 
     /**

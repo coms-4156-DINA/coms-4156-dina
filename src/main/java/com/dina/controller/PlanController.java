@@ -1,6 +1,5 @@
 package com.dina.controller;
 
-import com.dina.model.CompletedCourse;
 import com.dina.model.PlanComparisonRequest;
 import com.dina.model.PlanComparisonResult;
 import com.dina.model.PlanGenerationRequest;
@@ -11,16 +10,12 @@ import com.dina.service.PlanComparisonService;
 import com.dina.service.PlanGenerationService;
 import com.dina.service.PlanValidationService;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.NoSuchElementException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-//import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-//import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -82,7 +77,7 @@ public final class PlanController {
 
     /**
      * compares two or more candidate plans.
-     * 
+     *
      * @param request JSON request payload
      * @return comparison result, 400 if the request is malformed, or
      *         404 if the degree program does not exist
@@ -129,31 +124,5 @@ public final class PlanController {
         } catch (final NoSuchElementException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
-    }
-
-    // -------------------------------------------------------------------------
-    // [AI-Assisted: Claude 5 Sonnet] Request parameter resolution helper
-    // -------------------------------------------------------------------------
-    private ScheduleValidationRequest resolveRequest(
-            final ScheduleValidationRequest body,
-            final List<String> courseIds,
-            final String targetTerm,
-            final List<String> completedCourseIds
-    ) {
-        if (body != null && body.getCourseIds() != null
-                && !body.getCourseIds().isEmpty()) {
-            return body;
-        }
-
-        final List<String> courses = courseIds != null
-                ? courseIds : new ArrayList<>();
-        final List<CompletedCourse> completed = new ArrayList<>();
-        if (completedCourseIds != null) {
-            for (final String cid : completedCourseIds) {
-                completed.add(new CompletedCourse(cid, "PAST", "A", 3));
-            }
-        }
-        return new ScheduleValidationRequest(
-                courses, completed, new ArrayList<>(), targetTerm);
     }
 }

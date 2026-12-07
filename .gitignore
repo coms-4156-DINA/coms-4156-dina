@@ -21,3 +21,4 @@ Thumbs.db
 # Logs & temp
 *.log
 *.tmp
+.audit/
