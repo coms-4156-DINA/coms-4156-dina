@@ -174,4 +174,23 @@ public final class CourseServiceTest {
         assertEquals(Collections.singletonList("COMSW3157"),
                 results.get(0).getPrerequisites());
     }
+
+    /**
+     * Tests min valid boundary (level=1, credits=1) and negative below-zero
+     * boundary rejections without repository delegation.
+     */
+    @Test
+    public void testSearchCoursesNumericBoundaries() {
+        when(courseRepository.searchCourses(
+                null, 1, 1, null, null)).thenReturn(Collections.emptyList());
+
+        assertTrue(courseService.searchCourses(
+                null, 1, 1, null, null).isEmpty());
+        assertThrows(IllegalArgumentException.class,
+                () -> courseService.searchCourses(
+                        null, -1, null, null, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> courseService.searchCourses(
+                        null, null, 0, null, null));
+    }
 }

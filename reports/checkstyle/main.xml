@@ -1,51 +1,101 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <checkstyle version="10.18.2">
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\controller\CourseController.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\config\ClientInstanceInterceptor.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\controller\DegreeAuditController.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\config\ClientWebConfig.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\controller\package-info.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\config\package-info.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\controller\PlanController.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\config\PostgresPersistenceConfig.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\controller\ProgramController.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\controller\ClientWorkspaceController.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\DinaApplication.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\controller\CourseController.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\model\CompletedCourse.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\controller\DegreeAuditController.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\model\Course.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\controller\package-info.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\model\DegreeAuditRequest.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\controller\PlanController.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\model\DegreeAuditResult.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\controller\ProgramController.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\model\DegreeProgram.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\DinaApplication.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\model\package-info.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\CandidatePlan.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\model\ScheduleValidationRequest.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\ClientInstanceSummary.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\model\ScheduleValidationResult.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\ClientRequestEntry.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\model\ValidationIssue.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\CompletedCourse.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\package-info.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\Course.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\repository\AcademicDataStore.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\DegreeAuditRequest.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\repository\CourseRepository.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\DegreeAuditResult.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\repository\package-info.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\DegreeProgram.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\service\CourseService.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\DegreeRequirements.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\service\DegreeAuditService.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\ElectiveCategory.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\service\DegreeProgramService.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\package-info.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\service\package-info.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\PlanComparisonRequest.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\main\java\com\dina\service\PlanValidationService.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\PlanComparisonResult.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\PlanEvaluation.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\PlanGenerationRequest.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\PlanGenerationResult.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\PlanSemester.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\RequirementCourse.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\SavedPlanEntry.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\SavedPlanRequest.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\ScheduleValidationRequest.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\ScheduleValidationResult.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\model\ValidationIssue.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\package-info.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\repository\AcademicDataStore.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\repository\ClientTrackingRepository.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\repository\CourseRepository.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\repository\InMemoryClientTrackingRepository.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\repository\package-info.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\repository\PostgresClientTrackingRepository.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\repository\PostgresCourseRepository.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\service\CourseService.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\service\DegreeAuditService.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\service\DegreeProgramService.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\service\package-info.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\service\PlanComparisonService.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\service\PlanGenerationService.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\main\java\com\dina\service\PlanValidationService.java">
 </file>
 </checkstyle>

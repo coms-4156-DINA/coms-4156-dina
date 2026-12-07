@@ -23,8 +23,14 @@ repositories {
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.flywaydb:flyway-database-postgresql'
     implementation 'com.fasterxml.jackson.core:jackson-databind'
     implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+
+    runtimeOnly 'org.postgresql:postgresql'
+    runtimeOnly 'com.google.cloud.sql:postgres-socket-factory:1.21.0'
 
     compileOnly 'com.github.spotbugs:spotbugs-annotations:4.8.6'
     testCompileOnly 'com.github.spotbugs:spotbugs-annotations:4.8.6'
@@ -67,12 +73,17 @@ tasks.withType(Checkstyle).configureEach {
 
 spotbugs {
     toolVersion = '4.8.6'
-    ignoreFailures = true
+    effort = com.github.spotbugs.snom.Effort.valueOf('MAX')
+    reportLevel = com.github.spotbugs.snom.Confidence.valueOf('LOW')
+    ignoreFailures = false
 }
 
 spotbugsMain {
     reports {
         html {
+            required = true
+        }
+        xml {
             required = true
         }
     }
@@ -81,6 +92,9 @@ spotbugsMain {
 spotbugsTest {
     reports {
         html {
+            required = true
+        }
+        xml {
             required = true
         }
     }

@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlanComparisonService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.service</a> &gt; <span class="el_source">PlanComparisonService.java</span></div><h1>PlanComparisonService.java</h1><pre class="source lang-java linenums">package com.dina.service;
+
+import com.dina.model.CandidatePlan;
+import com.dina.model.CompletedCourse;
+import com.dina.model.DegreeAuditRequest;
+import com.dina.model.DegreeAuditResult;
+import com.dina.model.PlanComparisonRequest;
+import com.dina.model.PlanComparisonResult;
+import com.dina.model.PlanEvaluation;
+import com.dina.model.PlanSemester;
+import com.dina.model.ScheduleValidationRequest;
+import com.dina.model.ScheduleValidationResult;
+import com.dina.model.ValidationIssue;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+
+/**
+ * service evaluating candidate plans side by side.
+ *
+ * each plan validated semester by semester, courses from
+ * earlier semesters treated as completed for later ones.
+ */
+@Service
+public final class PlanComparisonService {
+
+    /** fewest outstanding degree requirements wins. */
+    public static final String REQUIREMENTS_SATISFIED =
+            &quot;REQUIREMENTS_SATISFIED&quot;;
+
+    /** most even credit load across semesters wins. */
+    public static final String CREDIT_BALANCE = &quot;CREDIT_BALANCE&quot;;
+
+    /** fewest validation issues wins. */
+    public static final String CONFLICTS = &quot;CONFLICTS&quot;;
+
+    /** assumed grade for planned courses. */
+    private static final String PLANNED_GRADE = &quot;A&quot;;
+
+    /** puts feasible plans ahead of infeasible ones. */
+<span class="fc" id="L45">    private static final Comparator&lt;PlanEvaluation&gt; FEASIBLE_FIRST =</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">            Comparator.comparing(e -&gt; !e.isFeasible());</span>
+
+    /** ranking for each supported criterion. */
+<span class="fc" id="L49">    private static final Map&lt;String, Comparator&lt;PlanEvaluation&gt;&gt; RANKINGS =</span>
+<span class="fc" id="L50">            buildRankings();</span>
+
+    /** service validating a single semester schedule. */
+    private final PlanValidationService planValidationService;
+
+    /** service auditing degree progress. */
+    private final DegreeAuditService degreeAuditService;
+
+    /**
+     * constructs PlanComparisonService with the services it builds on.
+     *
+     * @param planValidationService semester schedule validator
+     * @param degreeAuditService degree progress auditor
+     */
+    public PlanComparisonService(
+            final PlanValidationService planValidationService,
+            final DegreeAuditService degreeAuditService
+<span class="fc" id="L67">    ) {</span>
+<span class="fc" id="L68">        this.planValidationService = planValidationService;</span>
+<span class="fc" id="L69">        this.degreeAuditService = degreeAuditService;</span>
+<span class="fc" id="L70">    }</span>
+
+    /**
+     * checks whether a criterion name is supported (case-insensitive).
+     *
+     * @param criterion criterion name
+     * @return true if the criterion can be used for ranking
+     */
+    public static boolean isSupportedCriterion(final String criterion) {
+<span class="fc bfc" id="L79" title="All 4 branches covered.">        return criterion != null &amp;&amp; RANKINGS.containsKey(</span>
+<span class="fc" id="L80">                criterion.trim().toUpperCase(Locale.ROOT));</span>
+    }
+
+    /**
+     * evaluates every candidate plan and picks the best per criterion.
+     *
+     * @param request comparison request with transcript and plans
+     * @return per-plan metrics and best plan id per criterion
+     * @throws IllegalArgumentException if the program is not found
+     */
+    public PlanComparisonResult comparePlans(
+            final PlanComparisonRequest request
+    ) {
+<span class="fc" id="L93">        final List&lt;PlanEvaluation&gt; evaluations = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L94">        int index = 0;</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        for (final CandidatePlan plan : request.getPlans()) {</span>
+<span class="fc" id="L96">            index++;</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">            final String planId = (plan.getPlanId() == null)</span>
+<span class="fc bfc" id="L98" title="All 2 branches covered.">                    || plan.getPlanId().isBlank()</span>
+<span class="fc" id="L99">                    ? &quot;PLAN_&quot; + index : plan.getPlanId();</span>
+<span class="fc" id="L100">            evaluations.add(evaluatePlan(planId, plan, request));</span>
+<span class="fc" id="L101">        }</span>
+
+<span class="fc" id="L103">        final List&lt;String&gt; criteria = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        for (final String criterion : request.getCriteria()) {</span>
+<span class="fc" id="L105">            criteria.add(criterion.trim().toUpperCase(Locale.ROOT));</span>
+<span class="fc" id="L106">        }</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        if (criteria.isEmpty()) {</span>
+<span class="fc" id="L108">            criteria.addAll(RANKINGS.keySet());</span>
+        }
+
+<span class="fc" id="L111">        final Map&lt;String, String&gt; best = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        for (final String criterion : criteria) {</span>
+<span class="fc" id="L113">            best.put(criterion,</span>
+<span class="fc" id="L114">                    findBest(evaluations, RANKINGS.get(criterion)));</span>
+<span class="fc" id="L115">        }</span>
+<span class="fc" id="L116">        return new PlanComparisonResult(</span>
+<span class="fc" id="L117">                request.getProgramId(), evaluations, best);</span>
+    }
+
+    private PlanEvaluation evaluatePlan(
+            final String planId,
+            final CandidatePlan plan,
+            final PlanComparisonRequest request
+    ) {
+        // transcript grows; later semesters see
+        // earlier planned courses as satisfied prerequisites.
+<span class="fc" id="L127">        final List&lt;CompletedCourse&gt; history =</span>
+<span class="fc" id="L128">                new ArrayList&lt;&gt;(request.getCompletedCourses());</span>
+<span class="fc" id="L129">        final List&lt;Integer&gt; credits = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L130">        final List&lt;ValidationIssue&gt; issues = new ArrayList&lt;&gt;();</span>
+
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        for (final PlanSemester semester : plan.getSemesters()) {</span>
+<span class="fc" id="L133">            final ScheduleValidationResult result =</span>
+<span class="fc" id="L134">                    planValidationService.validateSchedule(</span>
+                            new ScheduleValidationRequest(
+<span class="fc" id="L136">                                    semester.getCourseIds(), history,</span>
+<span class="fc" id="L137">                                    new ArrayList&lt;&gt;(), semester.getTerm()));</span>
+<span class="fc" id="L138">            credits.add(result.getTotalCredits());</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">            for (final ValidationIssue issue : result.getIssues()) {</span>
+<span class="fc" id="L140">                issues.add(new ValidationIssue(</span>
+<span class="fc" id="L141">                        issue.getType(), issue.getCourseId(),</span>
+<span class="fc" id="L142">                        issue.getConflictingCourseId(),</span>
+<span class="fc" id="L143">                        &quot;[&quot; + semester.getTerm() + &quot;] &quot;</span>
+<span class="fc" id="L144">                                + issue.getMessage()));</span>
+<span class="fc" id="L145">            }</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">            for (final String courseId : semester.getCourseIds()) {</span>
+<span class="fc" id="L147">                history.add(new CompletedCourse(</span>
+<span class="fc" id="L148">                        courseId, semester.getTerm(), PLANNED_GRADE, 0));</span>
+<span class="fc" id="L149">            }</span>
+<span class="fc" id="L150">        }</span>
+
+<span class="fc" id="L152">        final DegreeAuditResult audit =</span>
+<span class="fc" id="L153">                degreeAuditService.auditDegreeProgress(</span>
+                        new DegreeAuditRequest(
+<span class="fc" id="L155">                                request.getProgramId(),</span>
+<span class="fc" id="L156">                                request.getCatalogYear(),</span>
+                                history, new ArrayList&lt;&gt;()));
+
+<span class="fc" id="L159">        final PlanEvaluation evaluation = new PlanEvaluation();</span>
+<span class="fc" id="L160">        evaluation.setPlanId(planId);</span>
+<span class="fc" id="L161">        evaluation.setFeasible(issues.isEmpty());</span>
+<span class="fc" id="L162">        evaluation.setTotalCredits(</span>
+<span class="fc" id="L163">                credits.stream().mapToInt(Integer::intValue).sum());</span>
+<span class="fc" id="L164">        evaluation.setCreditsPerSemester(credits);</span>
+<span class="fc" id="L165">        evaluation.setCreditSpread(</span>
+<span class="fc" id="L166">                credits.stream().mapToInt(Integer::intValue).max().orElse(0)</span>
+<span class="fc" id="L167">                - credits.stream().mapToInt(Integer::intValue)</span>
+<span class="fc" id="L168">                        .min().orElse(0));</span>
+<span class="fc" id="L169">        evaluation.setIssues(issues);</span>
+<span class="fc" id="L170">        evaluation.setRequirementsFulfilled(</span>
+<span class="fc" id="L171">                audit.getCompletedRequirements());</span>
+<span class="fc" id="L172">        evaluation.setOutstandingRequirements(</span>
+<span class="fc" id="L173">                audit.getRemainingRequirements());</span>
+<span class="fc" id="L174">        evaluation.setCreditsTowardDegree(audit.getCreditsEarned());</span>
+<span class="fc" id="L175">        evaluation.setDegreeCompleted(audit.isDegreeCompleted());</span>
+<span class="fc" id="L176">        return evaluation;</span>
+    }
+
+    private static String findBest(
+            final List&lt;PlanEvaluation&gt; evaluations,
+            final Comparator&lt;PlanEvaluation&gt; ranking
+    ) {
+        // ties go to the plan listed first in the request.
+<span class="fc" id="L184">        PlanEvaluation best = evaluations.get(0);</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">        for (final PlanEvaluation candidate : evaluations) {</span>
+<span class="fc bfc" id="L186" title="All 2 branches covered.">            if (ranking.compare(candidate, best) &lt; 0) {</span>
+<span class="fc" id="L187">                best = candidate;</span>
+            }
+<span class="fc" id="L189">        }</span>
+<span class="fc" id="L190">        return best.getPlanId();</span>
+    }
+
+    private static Map&lt;String, Comparator&lt;PlanEvaluation&gt;&gt; buildRankings() {
+<span class="fc" id="L194">        final Map&lt;String, Comparator&lt;PlanEvaluation&gt;&gt; rankings =</span>
+                new LinkedHashMap&lt;&gt;();
+<span class="fc" id="L196">        rankings.put(REQUIREMENTS_SATISFIED, FEASIBLE_FIRST</span>
+<span class="fc" id="L197">                .thenComparingInt(e -&gt; e.getOutstandingRequirements().size())</span>
+<span class="fc" id="L198">                .thenComparing(Comparator.comparingInt(</span>
+<span class="fc" id="L199">                        PlanEvaluation::getCreditsTowardDegree).reversed()));</span>
+<span class="fc" id="L200">        rankings.put(CREDIT_BALANCE, FEASIBLE_FIRST</span>
+<span class="fc" id="L201">                .thenComparingInt(PlanEvaluation::getCreditSpread));</span>
+<span class="fc" id="L202">        rankings.put(CONFLICTS,</span>
+<span class="fc" id="L203">                Comparator.comparingInt(e -&gt; e.getIssues().size()));</span>
+<span class="fc" id="L204">        return rankings;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

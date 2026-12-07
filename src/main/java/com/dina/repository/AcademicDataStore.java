@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -183,7 +184,8 @@ public final class AcademicDataStore implements CourseRepository {
             return Optional.empty();
         }
 
-        return Optional.ofNullable(courses.get(courseId.toUpperCase()));
+        return Optional.ofNullable(
+                courses.get(courseId.toUpperCase(Locale.ROOT)));
     }
 
     @Override
@@ -227,13 +229,16 @@ public final class AcademicDataStore implements CourseRepository {
             return false;
         }
         if (keyword != null && !keyword.isBlank()) {
-            final String lower = keyword.toLowerCase();
+            final String lower = keyword.toLowerCase(Locale.ROOT);
             final boolean titleMatch = course.getTitle() != null
-                    && course.getTitle().toLowerCase().contains(lower);
+                    && course.getTitle().toLowerCase(Locale.ROOT)
+                            .contains(lower);
             final boolean descMatch = course.getDescription() != null
-                    && course.getDescription().toLowerCase().contains(lower);
+                    && course.getDescription().toLowerCase(Locale.ROOT)
+                            .contains(lower);
             final boolean idMatch = course.getCourseId() != null
-                    && course.getCourseId().toLowerCase().contains(lower);
+                    && course.getCourseId().toLowerCase(Locale.ROOT)
+                            .contains(lower);
             if (!titleMatch && !descMatch && !idMatch) {
                 return false;
             }
@@ -247,7 +252,7 @@ public final class AcademicDataStore implements CourseRepository {
 
     private boolean containsTerm(
             final List<String> semesters, final String term) {
-        final String normalized = term.toUpperCase();
+        final String normalized = term.toUpperCase(Locale.ROOT);
         for (final String sem : semesters) {
             if (normalized.contains(sem) || sem.contains(normalized)) {
                 return true;
@@ -268,7 +273,7 @@ public final class AcademicDataStore implements CourseRepository {
         if (programId == null) {
             return Optional.empty();
         }
-        final String normalized = programId.toUpperCase();
+        final String normalized = programId.toUpperCase(Locale.ROOT);
         if (catalogYear != null) {
             final String key = normalized + "_" + catalogYear;
             if (programs.containsKey(key)) {
@@ -297,14 +302,15 @@ public final class AcademicDataStore implements CourseRepository {
     @Override
     public void saveCourse(final Course course) {
         if (course != null && course.getCourseId() != null) {
-            courses.put(course.getCourseId().toUpperCase(), course);
+            courses.put(
+                    course.getCourseId().toUpperCase(Locale.ROOT), course);
         }
     }
 
     @Override
     public void saveProgram(final DegreeProgram program) {
         if (program != null && program.getProgramId() != null) {
-            final String key = program.getProgramId().toUpperCase()
+            final String key = program.getProgramId().toUpperCase(Locale.ROOT)
                     + "_" + program.getCatalogYear();
             programs.put(key, program);
         }

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ClientInstanceInterceptor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.config</a> &gt; <span class="el_source">ClientInstanceInterceptor.java</span></div><h1>ClientInstanceInterceptor.java</h1><pre class="source lang-java linenums">package com.dina.config;
+
+import com.dina.repository.ClientTrackingRepository;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+/**
+ * Resolves and tracks distinct simultaneous client instances using the
+ * {@code X-Client-Instance-Id} header (falling back to client origin host).
+ */
+@Component
+public final class ClientInstanceInterceptor implements HandlerInterceptor {
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] Multi-instance client tracking
+    // -------------------------------------------------------------------------
+
+    /** HTTP header identifying a distinct client process or session. */
+    public static final String HEADER_CLIENT_INSTANCE_ID =
+            &quot;X-Client-Instance-Id&quot;;
+
+    /** Optional human-readable client name header. */
+    public static final String HEADER_CLIENT_NAME = &quot;X-Client-Name&quot;;
+
+    /** Request attribute storing the resolved client instance ID. */
+    public static final String ATTR_CLIENT_INSTANCE_ID =
+            &quot;dina.clientInstanceId&quot;;
+
+    /** Forwarded-for header set by Cloud Run / reverse proxies. */
+    private static final String HEADER_FORWARDED_FOR = &quot;X-Forwarded-For&quot;;
+
+    /** Optional tracking repository provider (absent in sliced MVC tests). */
+    private final ObjectProvider&lt;ClientTrackingRepository&gt; repositoryProvider;
+
+    /**
+     * Constructs interceptor with lazy repository provider.
+     *
+     * @param repositoryProvider provider resolving client tracking store
+     */
+    @SuppressFBWarnings(
+            value = &quot;EI_EXPOSE_REP2&quot;,
+            justification = &quot;Spring ObjectProvider singleton dependency&quot;
+    )
+    public ClientInstanceInterceptor(
+            final ObjectProvider&lt;ClientTrackingRepository&gt; repositoryProvider
+<span class="fc" id="L50">    ) {</span>
+<span class="fc" id="L51">        this.repositoryProvider = repositoryProvider;</span>
+<span class="fc" id="L52">    }</span>
+
+    /**
+     * Resolves an explicit or fallback client instance ID for a request.
+     *
+     * @param request incoming HTTP servlet request
+     * @return non-blank client instance ID
+     */
+    public static String resolveInstanceId(final HttpServletRequest request) {
+<span class="fc" id="L61">        final String explicit = request.getHeader(HEADER_CLIENT_INSTANCE_ID);</span>
+<span class="pc bpc" id="L62" title="1 of 4 branches missed.">        if (explicit != null &amp;&amp; !explicit.isBlank()) {</span>
+<span class="fc" id="L63">            return explicit.trim();</span>
+        }
+<span class="fc" id="L65">        return &quot;anon-&quot; + resolveClientHost(request);</span>
+    }
+
+    /**
+     * Resolves remote client host, respecting {@code X-Forwarded-For}.
+     *
+     * @param request incoming HTTP servlet request
+     * @return sanitized host string
+     */
+    public static String resolveClientHost(final HttpServletRequest request) {
+<span class="fc" id="L75">        final String forwarded = request.getHeader(HEADER_FORWARDED_FOR);</span>
+<span class="pc bpc" id="L76" title="1 of 4 branches missed.">        if (forwarded != null &amp;&amp; !forwarded.isBlank()) {</span>
+<span class="fc" id="L77">            final int comma = forwarded.indexOf(',');</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            final String first = comma &gt;= 0</span>
+<span class="fc" id="L79">                    ? forwarded.substring(0, comma) : forwarded;</span>
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">            if (!first.isBlank()) {</span>
+<span class="fc" id="L81">                return first.trim();</span>
+            }
+        }
+<span class="fc" id="L84">        final String remote = request.getRemoteAddr();</span>
+<span class="pc bpc" id="L85" title="2 of 4 branches missed.">        return (remote == null || remote.isBlank()) ? &quot;unknown&quot; : remote;</span>
+    }
+
+    @Override
+    public boolean preHandle(
+            final HttpServletRequest request,
+            final HttpServletResponse response,
+            final Object handler
+    ) {
+<span class="fc" id="L94">        final String instanceId = resolveInstanceId(request);</span>
+<span class="fc" id="L95">        final String clientName = request.getHeader(HEADER_CLIENT_NAME);</span>
+<span class="fc" id="L96">        final String clientHost = resolveClientHost(request);</span>
+<span class="fc" id="L97">        request.setAttribute(ATTR_CLIENT_INSTANCE_ID, instanceId);</span>
+<span class="fc" id="L98">        response.setHeader(HEADER_CLIENT_INSTANCE_ID, instanceId);</span>
+
+<span class="fc" id="L100">        final ClientTrackingRepository repo =</span>
+<span class="fc" id="L101">                repositoryProvider.getIfAvailable();</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (repo != null) {</span>
+<span class="fc" id="L103">            repo.touchClient(instanceId, clientName, clientHost);</span>
+        }
+<span class="fc" id="L105">        return true;</span>
+    }
+
+    @Override
+    public void afterCompletion(
+            final HttpServletRequest request,
+            final HttpServletResponse response,
+            final Object handler,
+            final Exception ex
+    ) {
+<span class="fc" id="L115">        final ClientTrackingRepository repo =</span>
+<span class="fc" id="L116">                repositoryProvider.getIfAvailable();</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        if (repo == null) {</span>
+<span class="fc" id="L118">            return;</span>
+        }
+<span class="fc" id="L120">        final Object attr = request.getAttribute(ATTR_CLIENT_INSTANCE_ID);</span>
+<span class="pc bpc" id="L121" title="1 of 2 branches missed.">        final String instanceId = attr != null</span>
+<span class="pc" id="L122">                ? attr.toString() : resolveInstanceId(request);</span>
+<span class="fc" id="L123">        final String clientName = request.getHeader(HEADER_CLIENT_NAME);</span>
+<span class="fc" id="L124">        final String clientHost = resolveClientHost(request);</span>
+<span class="fc" id="L125">        repo.recordRequest(</span>
+                instanceId,
+                clientName,
+                clientHost,
+<span class="fc" id="L129">                request.getMethod(),</span>
+<span class="fc" id="L130">                request.getRequestURI(),</span>
+<span class="fc" id="L131">                response.getStatus());</span>
+<span class="fc" id="L132">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

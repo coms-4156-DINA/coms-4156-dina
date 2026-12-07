@@ -22,3 +22,7 @@ Thumbs.db
 *.log
 *.tmp
 .audit/
+
+# Python artifacts
+__pycache__/
+*.pyc

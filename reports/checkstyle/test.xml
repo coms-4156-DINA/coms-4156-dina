@@ -1,31 +1,51 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <checkstyle version="10.18.2">
-<file name="C:\Users\dwarakesh\New folder (11)\src\test\java\com\dina\controller\CourseControllerTest.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\controller\ClientWorkspaceControllerTest.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\test\java\com\dina\controller\DegreeAuditControllerTest.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\controller\CourseControllerTest.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\test\java\com\dina\controller\package-info.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\controller\DegreeAuditControllerTest.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\test\java\com\dina\controller\PlanControllerTest.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\controller\package-info.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\test\java\com\dina\controller\ProgramControllerTest.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\controller\PlanControllerTest.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\test\java\com\dina\model\ModelTest.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\controller\ProgramControllerTest.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\test\java\com\dina\model\package-info.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\integration\package-info.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\test\java\com\dina\package-info.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\integration\PlanGenerationIntegrationTest.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\test\java\com\dina\repository\AcademicDataStoreTest.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\integration\PostgresExternalIntegrationTest.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\test\java\com\dina\repository\package-info.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\integration\ServiceClassAndInternalIntegrationTest.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\test\java\com\dina\service\CourseServiceTest.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\model\ModelTest.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\test\java\com\dina\service\DegreeAuditServiceTest.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\model\package-info.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\test\java\com\dina\service\package-info.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\package-info.java">
 </file>
-<file name="C:\Users\dwarakesh\New folder (11)\src\test\java\com\dina\service\PlanValidationServiceTest.java">
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\repository\AcademicDataStoreTest.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\repository\InMemoryClientTrackingRepositoryTest.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\repository\package-info.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\repository\PostgresRepositoriesUnitTest.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\service\CourseServiceTest.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\service\DegreeAuditServiceTest.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\service\DegreeProgramServiceTest.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\service\package-info.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\service\PlanComparisonServiceTest.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\service\PlanGenerationServiceTest.java">
+</file>
+<file name="C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java\com\dina\service\PlanValidationServiceTest.java">
 </file>
 </checkstyle>

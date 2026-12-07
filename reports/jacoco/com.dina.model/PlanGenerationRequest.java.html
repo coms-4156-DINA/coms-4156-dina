@@ -1,0 +1,489 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlanGenerationRequest.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.model</a> &gt; <span class="el_source">PlanGenerationRequest.java</span></div><h1>PlanGenerationRequest.java</h1><pre class="source lang-java linenums">package com.dina.model;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Request payload for generating valid multi-semester degree completion
+ * plans (Operation 4: {@code POST /plans/generate}).
+ */
+public final class PlanGenerationRequest {
+
+    /** Target degree program identifier (e.g., CS_BS, CS_MS). */
+    private String programId;
+
+    /** Optional catalog year; defaults to newest applicable version. */
+    private Integer catalogYear;
+
+    /** Optional inline degree requirements overriding stored program rules. */
+    private DegreeProgram degreeRequirements;
+
+    /** Student's completed course records. */
+<span class="fc" id="L23">    private List&lt;CompletedCourse&gt; completedCourses = new ArrayList&lt;&gt;();</span>
+
+    /** Course IDs currently in progress before the first planned term. */
+<span class="fc" id="L26">    private List&lt;String&gt; inProgressCourses = new ArrayList&lt;&gt;();</span>
+
+    /** Number of future semesters remaining to plan. */
+    private Integer semestersRemaining;
+
+    /** First future term to plan (e.g., FALL2026); defaults to FALL2026. */
+    private String startTerm;
+
+    /** Optional minimum target credits per semester. */
+    private Integer minCreditsPerSemester;
+
+    /** Optional maximum target credits per semester (up to 18). */
+    private Integer maxCreditsPerSemester;
+
+    /** Optional ordered list of preferred department codes. */
+<span class="fc" id="L41">    private List&lt;String&gt; preferredDepartments = new ArrayList&lt;&gt;();</span>
+
+    /** Optional course load preference: LIGHT, BALANCED, or HEAVY. */
+    private String courseLoad;
+
+    /** Optional course IDs to exclude from generated schedules. */
+<span class="fc" id="L47">    private List&lt;String&gt; excludedCourses = new ArrayList&lt;&gt;();</span>
+
+    /** Whether SUMMER terms are included when advancing semesters. */
+    private boolean includeSummer;
+
+    /** Maximum number of distinct candidate plans to return (1-5). */
+    private Integer maxPlans;
+
+    /** Default constructor for JSON deserialization. */
+<span class="fc" id="L56">    public PlanGenerationRequest() {</span>
+<span class="fc" id="L57">    }</span>
+
+    /**
+     * Constructs a PlanGenerationRequest with core planning inputs.
+     *
+     * @param programId target degree program ID
+     * @param completedCourses completed course history
+     * @param semestersRemaining number of remaining semesters to schedule
+     * @param startTerm first term to schedule (nullable)
+     */
+    public PlanGenerationRequest(
+            final String programId,
+            final List&lt;CompletedCourse&gt; completedCourses,
+            final Integer semestersRemaining,
+            final String startTerm
+<span class="fc" id="L72">    ) {</span>
+<span class="fc" id="L73">        this.programId = programId;</span>
+<span class="fc" id="L74">        setCompletedCourses(completedCourses);</span>
+<span class="fc" id="L75">        this.semestersRemaining = semestersRemaining;</span>
+<span class="fc" id="L76">        this.startTerm = startTerm;</span>
+<span class="fc" id="L77">    }</span>
+
+    /**
+     * Gets target degree program ID.
+     *
+     * @return program ID
+     */
+    public String getProgramId() {
+<span class="fc" id="L85">        return programId;</span>
+    }
+
+    /**
+     * Sets target degree program ID.
+     *
+     * @param programId program ID
+     */
+    public void setProgramId(final String programId) {
+<span class="fc" id="L94">        this.programId = programId;</span>
+<span class="fc" id="L95">    }</span>
+
+    /**
+     * Gets optional catalog year.
+     *
+     * @return catalog year
+     */
+    public Integer getCatalogYear() {
+<span class="fc" id="L103">        return catalogYear;</span>
+    }
+
+    /**
+     * Sets optional catalog year.
+     *
+     * @param catalogYear catalog year
+     */
+    public void setCatalogYear(final Integer catalogYear) {
+<span class="fc" id="L112">        this.catalogYear = catalogYear;</span>
+<span class="fc" id="L113">    }</span>
+
+    /**
+     * Gets a defensive copy of optional inline degree requirements.
+     *
+     * @return degree requirements copy, or null if not supplied
+     */
+    public DegreeProgram getDegreeRequirements() {
+<span class="fc" id="L121">        return copyDegreeProgram(degreeRequirements);</span>
+    }
+
+    /**
+     * Sets optional inline degree requirements using a defensive copy.
+     *
+     * @param degreeRequirements inline degree requirements
+     */
+    public void setDegreeRequirements(
+            final DegreeProgram degreeRequirements
+    ) {
+<span class="fc" id="L132">        this.degreeRequirements = copyDegreeProgram(degreeRequirements);</span>
+<span class="fc" id="L133">    }</span>
+
+    /**
+     * Gets completed course records.
+     *
+     * @return unmodifiable list of completed courses
+     */
+    public List&lt;CompletedCourse&gt; getCompletedCourses() {
+<span class="fc" id="L141">        return Collections.unmodifiableList(completedCourses);</span>
+    }
+
+    /**
+     * Sets completed course records.
+     *
+     * @param completedCourses completed courses
+     */
+    public void setCompletedCourses(
+            final List&lt;CompletedCourse&gt; completedCourses
+    ) {
+<span class="fc bfc" id="L152" title="All 2 branches covered.">        this.completedCourses = (completedCourses == null)</span>
+<span class="fc" id="L153">                ? new ArrayList&lt;&gt;() : new ArrayList&lt;&gt;(completedCourses);</span>
+<span class="fc" id="L154">    }</span>
+
+    /**
+     * Gets in-progress course IDs.
+     *
+     * @return unmodifiable list of in-progress course IDs
+     */
+    public List&lt;String&gt; getInProgressCourses() {
+<span class="fc" id="L162">        return Collections.unmodifiableList(inProgressCourses);</span>
+    }
+
+    /**
+     * Sets in-progress course IDs.
+     *
+     * @param inProgressCourses in-progress course IDs
+     */
+    public void setInProgressCourses(final List&lt;String&gt; inProgressCourses) {
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        this.inProgressCourses = (inProgressCourses == null)</span>
+<span class="fc" id="L172">                ? new ArrayList&lt;&gt;() : new ArrayList&lt;&gt;(inProgressCourses);</span>
+<span class="fc" id="L173">    }</span>
+
+    /**
+     * Gets number of semesters remaining to schedule.
+     *
+     * @return semesters remaining
+     */
+    public Integer getSemestersRemaining() {
+<span class="fc" id="L181">        return semestersRemaining;</span>
+    }
+
+    /**
+     * Sets number of semesters remaining to schedule.
+     *
+     * @param semestersRemaining semesters remaining
+     */
+    public void setSemestersRemaining(final Integer semestersRemaining) {
+<span class="fc" id="L190">        this.semestersRemaining = semestersRemaining;</span>
+<span class="fc" id="L191">    }</span>
+
+    /**
+     * Gets the first term to schedule.
+     *
+     * @return start term
+     */
+    public String getStartTerm() {
+<span class="fc" id="L199">        return startTerm;</span>
+    }
+
+    /**
+     * Sets the first term to schedule.
+     *
+     * @param startTerm start term
+     */
+    public void setStartTerm(final String startTerm) {
+<span class="fc" id="L208">        this.startTerm = startTerm;</span>
+<span class="fc" id="L209">    }</span>
+
+    /**
+     * Gets minimum target credits per semester.
+     *
+     * @return minimum credits per semester
+     */
+    public Integer getMinCreditsPerSemester() {
+<span class="fc" id="L217">        return minCreditsPerSemester;</span>
+    }
+
+    /**
+     * Sets minimum target credits per semester.
+     *
+     * @param minCreditsPerSemester minimum credits per semester
+     */
+    public void setMinCreditsPerSemester(
+            final Integer minCreditsPerSemester
+    ) {
+<span class="fc" id="L228">        this.minCreditsPerSemester = minCreditsPerSemester;</span>
+<span class="fc" id="L229">    }</span>
+
+    /**
+     * Gets maximum target credits per semester.
+     *
+     * @return maximum credits per semester
+     */
+    public Integer getMaxCreditsPerSemester() {
+<span class="fc" id="L237">        return maxCreditsPerSemester;</span>
+    }
+
+    /**
+     * Sets maximum target credits per semester.
+     *
+     * @param maxCreditsPerSemester maximum credits per semester
+     */
+    public void setMaxCreditsPerSemester(
+            final Integer maxCreditsPerSemester
+    ) {
+<span class="fc" id="L248">        this.maxCreditsPerSemester = maxCreditsPerSemester;</span>
+<span class="fc" id="L249">    }</span>
+
+    /**
+     * Gets preferred department codes.
+     *
+     * @return unmodifiable list of preferred department codes
+     */
+    public List&lt;String&gt; getPreferredDepartments() {
+<span class="fc" id="L257">        return Collections.unmodifiableList(preferredDepartments);</span>
+    }
+
+    /**
+     * Sets preferred department codes.
+     *
+     * @param preferredDepartments preferred department codes
+     */
+    public void setPreferredDepartments(
+            final List&lt;String&gt; preferredDepartments
+    ) {
+<span class="fc bfc" id="L268" title="All 2 branches covered.">        this.preferredDepartments = (preferredDepartments == null)</span>
+<span class="fc" id="L269">                ? new ArrayList&lt;&gt;() : new ArrayList&lt;&gt;(preferredDepartments);</span>
+<span class="fc" id="L270">    }</span>
+
+    /**
+     * Gets course load preference.
+     *
+     * @return course load preference (LIGHT, BALANCED, HEAVY)
+     */
+    public String getCourseLoad() {
+<span class="fc" id="L278">        return courseLoad;</span>
+    }
+
+    /**
+     * Sets course load preference.
+     *
+     * @param courseLoad course load preference
+     */
+    public void setCourseLoad(final String courseLoad) {
+<span class="fc" id="L287">        this.courseLoad = courseLoad;</span>
+<span class="fc" id="L288">    }</span>
+
+    /**
+     * Gets excluded course IDs.
+     *
+     * @return unmodifiable list of excluded course IDs
+     */
+    public List&lt;String&gt; getExcludedCourses() {
+<span class="fc" id="L296">        return Collections.unmodifiableList(excludedCourses);</span>
+    }
+
+    /**
+     * Sets excluded course IDs.
+     *
+     * @param excludedCourses excluded course IDs
+     */
+    public void setExcludedCourses(final List&lt;String&gt; excludedCourses) {
+<span class="fc bfc" id="L305" title="All 2 branches covered.">        this.excludedCourses = (excludedCourses == null)</span>
+<span class="fc" id="L306">                ? new ArrayList&lt;&gt;() : new ArrayList&lt;&gt;(excludedCourses);</span>
+<span class="fc" id="L307">    }</span>
+
+    /**
+     * Checks whether summer terms are included in semester progression.
+     *
+     * @return true if summer terms are scheduled
+     */
+    public boolean isIncludeSummer() {
+<span class="fc" id="L315">        return includeSummer;</span>
+    }
+
+    /**
+     * Sets whether summer terms are included in semester progression.
+     *
+     * @param includeSummer true to include summer terms
+     */
+    public void setIncludeSummer(final boolean includeSummer) {
+<span class="fc" id="L324">        this.includeSummer = includeSummer;</span>
+<span class="fc" id="L325">    }</span>
+
+    /**
+     * Gets maximum number of candidate plans requested.
+     *
+     * @return maximum candidate plans
+     */
+    public Integer getMaxPlans() {
+<span class="fc" id="L333">        return maxPlans;</span>
+    }
+
+    /**
+     * Sets maximum number of candidate plans requested.
+     *
+     * @param maxPlans maximum candidate plans
+     */
+    public void setMaxPlans(final Integer maxPlans) {
+<span class="fc" id="L342">        this.maxPlans = maxPlans;</span>
+<span class="fc" id="L343">    }</span>
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] Fluent builder helper methods
+    // -------------------------------------------------------------------------
+
+    /**
+     * Sets catalog year fluently and returns this request.
+     *
+     * @param year catalog year
+     * @return this request instance
+     */
+    public PlanGenerationRequest withCatalogYear(final Integer year) {
+<span class="fc" id="L356">        setCatalogYear(year);</span>
+<span class="fc" id="L357">        return this;</span>
+    }
+
+    /**
+     * Sets inline degree requirements fluently and returns this request.
+     *
+     * @param requirements inline degree requirements
+     * @return this request instance
+     */
+    public PlanGenerationRequest withDegreeRequirements(
+            final DegreeProgram requirements
+    ) {
+<span class="fc" id="L369">        setDegreeRequirements(requirements);</span>
+<span class="fc" id="L370">        return this;</span>
+    }
+
+    /**
+     * Sets in-progress courses fluently and returns this request.
+     *
+     * @param courses in-progress course IDs
+     * @return this request instance
+     */
+    public PlanGenerationRequest withInProgressCourses(
+            final List&lt;String&gt; courses
+    ) {
+<span class="fc" id="L382">        setInProgressCourses(courses);</span>
+<span class="fc" id="L383">        return this;</span>
+    }
+
+    /**
+     * Sets start term fluently and returns this request.
+     *
+     * @param term first academic term to schedule
+     * @return this request instance
+     */
+    public PlanGenerationRequest withStartTerm(final String term) {
+<span class="fc" id="L393">        setStartTerm(term);</span>
+<span class="fc" id="L394">        return this;</span>
+    }
+
+    /**
+     * Sets semester credit bounds fluently and returns this request.
+     *
+     * @param minCredits minimum credits per semester
+     * @param maxCredits maximum credits per semester
+     * @return this request instance
+     */
+    public PlanGenerationRequest withCreditRange(
+            final Integer minCredits,
+            final Integer maxCredits
+    ) {
+<span class="fc" id="L408">        setMinCreditsPerSemester(minCredits);</span>
+<span class="fc" id="L409">        setMaxCreditsPerSemester(maxCredits);</span>
+<span class="fc" id="L410">        return this;</span>
+    }
+
+    /**
+     * Sets preferred departments fluently and returns this request.
+     *
+     * @param departments preferred department codes
+     * @return this request instance
+     */
+    public PlanGenerationRequest withPreferredDepartments(
+            final List&lt;String&gt; departments
+    ) {
+<span class="fc" id="L422">        setPreferredDepartments(departments);</span>
+<span class="fc" id="L423">        return this;</span>
+    }
+
+    /**
+     * Sets course load preference fluently and returns this request.
+     *
+     * @param load course load profile (LIGHT, BALANCED, HEAVY)
+     * @return this request instance
+     */
+    public PlanGenerationRequest withCourseLoad(final String load) {
+<span class="fc" id="L433">        setCourseLoad(load);</span>
+<span class="fc" id="L434">        return this;</span>
+    }
+
+    /**
+     * Sets excluded courses fluently and returns this request.
+     *
+     * @param excluded excluded course IDs
+     * @return this request instance
+     */
+    public PlanGenerationRequest withExcludedCourses(
+            final List&lt;String&gt; excluded
+    ) {
+<span class="fc" id="L446">        setExcludedCourses(excluded);</span>
+<span class="fc" id="L447">        return this;</span>
+    }
+
+    /**
+     * Sets summer inclusion fluently and returns this request.
+     *
+     * @param summer true to include summer semesters
+     * @return this request instance
+     */
+    public PlanGenerationRequest withIncludeSummer(final boolean summer) {
+<span class="fc" id="L457">        setIncludeSummer(summer);</span>
+<span class="fc" id="L458">        return this;</span>
+    }
+
+    /**
+     * Sets max plans fluently and returns this request.
+     *
+     * @param limit maximum number of candidate plans
+     * @return this request instance
+     */
+    public PlanGenerationRequest withMaxPlans(final Integer limit) {
+<span class="fc" id="L468">        setMaxPlans(limit);</span>
+<span class="fc" id="L469">        return this;</span>
+    }
+
+    private static DegreeProgram copyDegreeProgram(
+            final DegreeProgram source
+    ) {
+<span class="fc bfc" id="L475" title="All 2 branches covered.">        if (source == null) {</span>
+<span class="fc" id="L476">            return null;</span>
+        }
+<span class="fc" id="L478">        return new DegreeProgram(</span>
+<span class="fc" id="L479">                source.getProgramId(),</span>
+<span class="fc" id="L480">                source.getProgramName(),</span>
+<span class="fc" id="L481">                source.getCatalogYear(),</span>
+<span class="fc" id="L482">                source.getTotalCreditsRequired(),</span>
+<span class="fc" id="L483">                source.getRequiredCourseIds(),</span>
+<span class="fc" id="L484">                source.getElectiveCourseIds(),</span>
+<span class="fc" id="L485">                source.getMinPassingGrade()</span>
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

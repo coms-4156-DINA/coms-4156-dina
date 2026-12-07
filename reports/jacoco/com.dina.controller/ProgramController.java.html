@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ProgramController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.controller</a> &gt; <span class="el_source">ProgramController.java</span></div><h1>ProgramController.java</h1><pre class="source lang-java linenums">package com.dina.controller;
 
-import com.dina.model.DegreeProgram;
+import com.dina.model.DegreeRequirements;
 import com.dina.service.DegreeProgramService;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
@@ -32,24 +32,34 @@ public final class ProgramController {
 <span class="fc" id="L32">        this.degreeProgramService = degreeProgramService;</span>
 <span class="fc" id="L33">    }</span>
 
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude Opus 5.5] Input validation and response type
+    // The method below was written with AI assistance.
+    // -------------------------------------------------------------------------
+
     /**
      * Retrieves degree requirements by program identifier.
      *
      * @param programId degree program identifier (e.g., CS_BS)
-     * @param catalogYear optional catalog year
-     * @return degree requirements or 404 NOT_FOUND
+     * @param catalogYear optional catalog year; must be positive
+     * @return degree requirements, 400 BAD_REQUEST for invalid input,
+     *         or 404 NOT_FOUND if no applicable version exists
      */
     @GetMapping(&quot;/{programId}/requirements&quot;)
-    public ResponseEntity&lt;DegreeProgram&gt; getProgramRequirements(
+    public ResponseEntity&lt;DegreeRequirements&gt; getProgramRequirements(
             @PathVariable final String programId,
             @RequestParam(required = false) final Integer catalogYear
     ) {
-<span class="fc" id="L47">        final Optional&lt;DegreeProgram&gt; optProgram =</span>
-<span class="fc" id="L48">                degreeProgramService.getProgramRequirements(</span>
+<span class="pc bpc" id="L53" title="1 of 6 branches missed.">        if (programId == null || programId.isBlank()</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">                || (catalogYear != null &amp;&amp; catalogYear &lt;= 0)) {</span>
+<span class="fc" id="L55">            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();</span>
+        }
+<span class="fc" id="L57">        final Optional&lt;DegreeRequirements&gt; optRequirements =</span>
+<span class="fc" id="L58">                degreeProgramService.getProgramRequirements(</span>
                         programId, catalogYear);
-<span class="fc" id="L50">        return optProgram.map(ResponseEntity::ok)</span>
-<span class="fc" id="L51">                .orElseGet(() -&gt; ResponseEntity.status(</span>
-<span class="fc" id="L52">                        HttpStatus.NOT_FOUND).build());</span>
+<span class="fc" id="L60">        return optRequirements.map(ResponseEntity::ok)</span>
+<span class="fc" id="L61">                .orElseGet(() -&gt; ResponseEntity.status(</span>
+<span class="fc" id="L62">                        HttpStatus.NOT_FOUND).build());</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

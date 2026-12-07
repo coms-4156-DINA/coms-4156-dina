@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ClientRequestEntry.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.model</a> &gt; <span class="el_source">ClientRequestEntry.java</span></div><h1>ClientRequestEntry.java</h1><pre class="source lang-java linenums">package com.dina.model;
+
+/**
+ * Represents a single HTTP request logged for a tracked client instance.
+ */
+public final class ClientRequestEntry {
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] Client request log entry DTO
+    // -------------------------------------------------------------------------
+
+    /** HTTP verb of the request. */
+    private final String httpMethod;
+
+    /** Request URI path invoked by the client. */
+    private final String endpoint;
+
+    /** HTTP status code returned by the service. */
+    private final int statusCode;
+
+    /** ISO-8601 timestamp when the request was recorded. */
+    private final String recordedAt;
+
+    /**
+     * Constructs a recorded client request entry.
+     *
+     * @param httpMethod HTTP method (e.g., GET, POST)
+     * @param endpoint request URI path
+     * @param statusCode HTTP response status code
+     * @param recordedAt ISO-8601 timestamp string
+     */
+    public ClientRequestEntry(
+            final String httpMethod,
+            final String endpoint,
+            final int statusCode,
+            final String recordedAt
+<span class="fc" id="L37">    ) {</span>
+<span class="fc" id="L38">        this.httpMethod = httpMethod;</span>
+<span class="fc" id="L39">        this.endpoint = endpoint;</span>
+<span class="fc" id="L40">        this.statusCode = statusCode;</span>
+<span class="fc" id="L41">        this.recordedAt = recordedAt;</span>
+<span class="fc" id="L42">    }</span>
+
+    /**
+     * Gets HTTP method.
+     *
+     * @return HTTP method
+     */
+    public String getHttpMethod() {
+<span class="fc" id="L50">        return httpMethod;</span>
+    }
+
+    /**
+     * Gets request endpoint path.
+     *
+     * @return request URI path
+     */
+    public String getEndpoint() {
+<span class="fc" id="L59">        return endpoint;</span>
+    }
+
+    /**
+     * Gets HTTP status code returned.
+     *
+     * @return HTTP status code
+     */
+    public int getStatusCode() {
+<span class="fc" id="L68">        return statusCode;</span>
+    }
+
+    /**
+     * Gets recorded timestamp string.
+     *
+     * @return ISO-8601 timestamp
+     */
+    public String getRecordedAt() {
+<span class="fc" id="L77">        return recordedAt;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

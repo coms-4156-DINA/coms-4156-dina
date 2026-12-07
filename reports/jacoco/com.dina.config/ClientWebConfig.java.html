@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ClientWebConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.config</a> &gt; <span class="el_source">ClientWebConfig.java</span></div><h1>ClientWebConfig.java</h1><pre class="source lang-java linenums">package com.dina.config;
+
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+/**
+ * Registers web MVC interceptors for multi-instance client tracking.
+ */
+@Configuration(proxyBeanMethods = false)
+public final class ClientWebConfig implements WebMvcConfigurer {
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] WebMvc interceptor registration
+    // -------------------------------------------------------------------------
+
+    /** Interceptor recording client instance identity and request audit logs.*/
+    private final ClientInstanceInterceptor interceptor;
+
+    /**
+     * Constructs WebMvc configuration with client-tracking interceptor.
+     *
+     * @param interceptor client instance tracking interceptor
+     */
+    @SuppressFBWarnings(
+            value = &quot;EI_EXPOSE_REP2&quot;,
+            justification = &quot;Spring-managed singleton interceptor&quot;
+    )
+<span class="fc" id="L30">    public ClientWebConfig(final ClientInstanceInterceptor interceptor) {</span>
+<span class="fc" id="L31">        this.interceptor = interceptor;</span>
+<span class="fc" id="L32">    }</span>
+
+    @Override
+    public void addInterceptors(final InterceptorRegistry registry) {
+<span class="fc" id="L36">        registry.addInterceptor(interceptor);</span>
+<span class="fc" id="L37">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

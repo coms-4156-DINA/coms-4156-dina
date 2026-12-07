@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SavedPlanRequest.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.model</a> &gt; <span class="el_source">SavedPlanRequest.java</span></div><h1>SavedPlanRequest.java</h1><pre class="source lang-java linenums">package com.dina.model;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Request payload for saving a candidate plan scoped to a client instance.
+ */
+public final class SavedPlanRequest {
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] Scoped saved-plan request DTO
+    // -------------------------------------------------------------------------
+
+    /** Target degree program identifier. */
+    private String programId;
+
+    /** Optional catalog year of program rules. */
+    private Integer catalogYear;
+
+    /** Candidate plan payload to persist. */
+    private CandidatePlan plan;
+
+    /** Default constructor for JSON deserialization. */
+<span class="fc" id="L25">    public SavedPlanRequest() {</span>
+<span class="fc" id="L26">    }</span>
+
+    /**
+     * Constructs a saved-plan request.
+     *
+     * @param programId degree program ID
+     * @param catalogYear optional catalog year
+     * @param plan candidate plan definition
+     */
+    public SavedPlanRequest(
+            final String programId,
+            final Integer catalogYear,
+            final CandidatePlan plan
+<span class="fc" id="L39">    ) {</span>
+<span class="fc" id="L40">        this.programId = programId;</span>
+<span class="fc" id="L41">        this.catalogYear = catalogYear;</span>
+<span class="fc" id="L42">        this.plan = copyPlan(plan);</span>
+<span class="fc" id="L43">    }</span>
+
+    /**
+     * Gets program ID.
+     *
+     * @return degree program ID
+     */
+    public String getProgramId() {
+<span class="fc" id="L51">        return programId;</span>
+    }
+
+    /**
+     * Sets program ID.
+     *
+     * @param programId degree program ID
+     */
+    public void setProgramId(final String programId) {
+<span class="fc" id="L60">        this.programId = programId;</span>
+<span class="fc" id="L61">    }</span>
+
+    /**
+     * Gets optional catalog year.
+     *
+     * @return catalog year or null
+     */
+    public Integer getCatalogYear() {
+<span class="fc" id="L69">        return catalogYear;</span>
+    }
+
+    /**
+     * Sets optional catalog year.
+     *
+     * @param catalogYear catalog year or null
+     */
+    public void setCatalogYear(final Integer catalogYear) {
+<span class="fc" id="L78">        this.catalogYear = catalogYear;</span>
+<span class="fc" id="L79">    }</span>
+
+    /**
+     * Gets a defensive copy of the candidate plan.
+     *
+     * @return candidate plan copy or null
+     */
+    public CandidatePlan getPlan() {
+<span class="fc" id="L87">        return copyPlan(plan);</span>
+    }
+
+    /**
+     * Sets a defensive copy of the candidate plan.
+     *
+     * @param plan candidate plan
+     */
+    public void setPlan(final CandidatePlan plan) {
+<span class="fc" id="L96">        this.plan = copyPlan(plan);</span>
+<span class="fc" id="L97">    }</span>
+
+    /**
+     * Deep-copies a CandidatePlan to preserve internal encapsulation.
+     *
+     * @param source candidate plan to clone
+     * @return cloned plan or null if source is null
+     */
+    public static CandidatePlan copyPlan(final CandidatePlan source) {
+<span class="fc bfc" id="L106" title="All 2 branches covered.">        if (source == null) {</span>
+<span class="fc" id="L107">            return null;</span>
+        }
+<span class="fc" id="L109">        final List&lt;PlanSemester&gt; semesters = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        for (final PlanSemester sem : source.getSemesters()) {</span>
+<span class="pc bpc" id="L111" title="1 of 2 branches missed.">            if (sem != null) {</span>
+<span class="fc" id="L112">                semesters.add(new PlanSemester(</span>
+<span class="fc" id="L113">                        sem.getTerm(), sem.getCourseIds()));</span>
+            }
+<span class="fc" id="L115">        }</span>
+<span class="fc" id="L116">        return new CandidatePlan(source.getPlanId(), semesters);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

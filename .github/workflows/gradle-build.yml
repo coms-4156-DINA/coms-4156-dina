@@ -13,6 +13,21 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: dina
+          POSTGRES_USER: dina
+          POSTGRES_PASSWORD: dina
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
     - uses: actions/checkout@v4
 
@@ -28,8 +43,33 @@ jobs:
     - name: Make gradlew executable
       run: chmod +x ./gradlew
 
-    - name: Build with Gradle and Run Verification
+    - name: Build, Checkstyle, SpotBugs, Unit/API/Class/Integration Tests & Coverage
+      env:
+        DINA_POSTGRES_URL: jdbc:postgresql://localhost:5432/dina
+        DINA_POSTGRES_USER: dina
+        DINA_POSTGRES_PASSWORD: dina
+        DINA_POSTGRES_REQUIRED: "true"
       run: ./gradlew build jacocoTestReport
+
+    - name: Run Live Newman API Suite and Multi-Instance Client E2E Tests
+      env:
+        SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/dina
+        SPRING_DATASOURCE_USERNAME: dina
+        SPRING_DATASOURCE_PASSWORD: dina
+      run: |
+        java -jar build/libs/dina-0.0.1-SNAPSHOT.jar > /tmp/dina-ci.log 2>&1 &
+        APP_PID=$!
+        trap "kill $APP_PID || true" EXIT
+        for i in $(seq 1 30); do
+          if curl -sf http://localhost:8080/courses >/dev/null; then
+            break
+          fi
+          sleep 2
+        done
+        curl -sf http://localhost:8080/courses >/dev/null
+        npx --yes newman run postman/DINA_API_Tests.postman_collection.json \
+          --env-var "baseUrl=http://localhost:8080"
+        python3 client/e2e_client_test.py --base-url http://localhost:8080
 
     - name: Upload JaCoCo Coverage Report
       if: always()
@@ -44,3 +84,17 @@ jobs:
       with:
         name: checkstyle-report
         path: build/reports/checkstyle/
+
+    - name: Upload SpotBugs Reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: spotbugs-report
+        path: build/reports/spotbugs/
+
+    - name: Upload JUnit Test Report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: test-report
+        path: build/reports/tests/test/
