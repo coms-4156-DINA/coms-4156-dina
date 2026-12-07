@@ -151,4 +151,30 @@ public final class AcademicDataStoreTest {
         assertEquals(2026, dataStore.findProgramById("CS_BS", 2027)
                 .get().getCatalogYear());
     }
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude Opus 5.5] Catalog-year version boundary tests
+    // The test below was written with AI assistance.
+    // -------------------------------------------------------------------------
+
+    /**
+     * Tests below/at/above boundaries around the earliest (2025) and
+     * newest (2026) seeded CS_BS catalog versions.
+     */
+    @Test
+    public void testFindProgramByIdCatalogYearBoundaries() {
+        // Lowest valid year: earlier than every version.
+        assertFalse(dataStore.findProgramById("CS_BS", 1).isPresent());
+
+        // Earliest version: below (2024), at (2025).
+        assertFalse(dataStore.findProgramById("CS_BS", 2024).isPresent());
+        assertEquals(2025, dataStore.findProgramById("CS_BS", 2025)
+                .get().getCatalogYear());
+
+        // Newest version: at (2026), above (2027).
+        assertEquals(2026, dataStore.findProgramById("CS_BS", 2026)
+                .get().getCatalogYear());
+        assertEquals(2026, dataStore.findProgramById("CS_BS", 2027)
+                .get().getCatalogYear());
+    }
 }

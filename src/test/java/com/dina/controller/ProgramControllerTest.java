@@ -177,4 +177,27 @@ public final class ProgramControllerTest {
         verify(degreeProgramService, never())
                 .getProgramRequirements(any(), any());
     }
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude Opus 5.5] catalogYear lower-boundary test
+    // The test below was written with AI assistance.
+    // -------------------------------------------------------------------------
+
+    /**
+     * Tests the smallest valid catalog year (1) passes validation and
+     * reaches the service, unlike 0 which is rejected with 400.
+     *
+     * @throws Exception if request fails
+     */
+    @Test
+    public void testGetProgramRequirementsMinimumValidYear()
+            throws Exception {
+        when(degreeProgramService.getProgramRequirements("CS_BS", 1))
+                .thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/programs/CS_BS/requirements")
+                        .param("catalogYear", "1"))
+                .andExpect(status().isNotFound());
+        verify(degreeProgramService).getProgramRequirements("CS_BS", 1);
+    }
 }
