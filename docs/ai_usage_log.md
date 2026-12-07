@@ -39,8 +39,8 @@ To assist the SEAS Dean's Office and course staff in estimating student token re
 | **Postman API Suite & Docs** | `DINA_API_Tests.postman_collection.json`, API Docs | 11,000 | 9,000 | 20,000 |
 | **Operation 4: Generate Valid Semester Plan** | `PlanGenerationRequest`, `PlanGenerationResult`, `PlanGenerationService`, `PlanController`, unit/integration/Postman tests, docs | 26,800 | 17,400 | 44,200 |
 | **Operation 5: Compare Alternative Plans (test cases)** | `PlanComparisonServiceTest`, `PlanControllerTest` (compare), `ModelTest` (plan comparison) | ~16,000 | ~6,000 | ~22,000 |
+| **Operation 6: Retrieve Degree Requirements** | `ProgramController`, `DegreeProgramService`, `DegreeRequirements` models, tests, Postman, README | ~170,000 | ~75,000 | ~245,000 |
 | **Total Token Consumption** | | **~146,500** | **~84,700** | **~231,200** |
-| **Operation 6: Retrieve Degree Requirements** | `ProgramController`, `DegreeProgramService`, `DegreeRequirements` models, tests, Postman, README | _TBD_ | _TBD_ | _TBD_ |
 
 _Operation 6 token counts are still to be recorded and are not included in the total above._
 

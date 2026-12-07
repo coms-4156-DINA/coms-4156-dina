@@ -1,6 +1,6 @@
-# Operations 4 & 5 Equivalence Partitions & Boundary Test Mapping
+# Operations 4, 5 & 6 Equivalence Partitions & Boundary Test Mapping
 
-This document specifies the input equivalence partitions, boundary values (`below`, `at`, `above`), and test mappings for **Operation 4 (`POST /plans/generate`)** at both the unit (`PlanGenerationService`) and API (`PlanController` / `PlanGenerationIntegrationTest`) levels (sections 1–2), and for **Operation 5 (`POST /plans/compare`)** at both the unit (`PlanComparisonService`) and API (`PlanController` / Postman) levels (sections 3–4).
+This document specifies the input equivalence partitions, boundary values (`below`, `at`, `above`), and test mappings for **Operation 4 (`POST /plans/generate`)** at both the unit (`PlanGenerationService`) and API (`PlanController` / `PlanGenerationIntegrationTest`) levels (sections 1–2), and for **Operation 5 (`POST /plans/compare`)** at both the unit (`PlanComparisonService`) and API (`PlanController` / Postman) levels (sections 3–4), and for **Operation 6 (`GET /programs/{programId}/requirements`)** at both the unit (`AcademicDataStore` version selection / `DegreeProgramService`) and API (`ProgramController` / Postman) levels (sections 5–6).
 
 ---
 
@@ -79,3 +79,40 @@ This document specifies the input equivalence partitions, boundary values (`belo
 | `POST /plans/compare` (malformed JSON) | Unparseable body | `400 Bad Request` | `PlanControllerTest#testComparePostBadRequest` |
 | `POST /plans/compare` (unknown program) | `programId="CIVIL_ENG"` | `404 Not Found` | `PlanControllerTest#testComparePostUnknownProgram`, Postman #20 |
 | `POST /plans/compare` (pre-earliest catalogYear) | `programId="CS_BS", catalogYear=2020` | `404 Not Found` | Postman #21 |
+
+---
+
+## 5. Unit-Level Equivalence Partitions (`AcademicDataStore#findProgramById` / `DegreeProgramService`)
+
+Seeded versions used for boundaries: `CS_BS` 2025 (earliest) and 2026 (newest); `CS_MS` 2026.
+
+| Input / Parameter | Partition / Condition | Boundary / Representative Values | Expected Outcome | Mapped Test Method(s) |
+| :--- | :--- | :--- | :--- | :--- |
+| `programId` | Null | `null` | Returns empty `Optional` | `AcademicDataStoreTest#testFindProgramByIdCatalogYearSelection` |
+| `programId` | Known program, any letter case | `"CS_BS"`, `"CS_MS"`, `"cs_bs"` | Resolves the program | `AcademicDataStoreTest#testFindProgramById`, `AcademicDataStoreTest#testFindProgramByIdCatalogYearSelection` |
+| `programId` | Unknown program | `"CIVIL_ENG"`, `"UNKNOWN"` | Returns empty `Optional` | `AcademicDataStoreTest#testFindProgramById`, `DegreeProgramServiceTest#testUnknownProgramReturnsEmpty` |
+| `catalogYear` | Omitted (null) | `null` | Newest version (`2026`) | `AcademicDataStoreTest#testFindProgramById`, `AcademicDataStoreTest#testFindProgramByIdCatalogYearSelection` |
+| `catalogYear` | Exact match to a stored version | `2025` (earliest, at), `2026` (newest, at) | That exact version | `AcademicDataStoreTest#testFindProgramByIdCatalogYearSelection`, `AcademicDataStoreTest#testFindProgramByIdCatalogYearBoundaries` |
+| `catalogYear` | Between two stored versions | `2027` with versions `2026` and `2028` saved | Newest version not later than the year (`2026`) | `AcademicDataStoreTest#testSaveProgramNewVersion` |
+| `catalogYear` | Later than every version | `2027` (newest + 1, above), `2030` | Newest version (`2026`) | `AcademicDataStoreTest#testFindProgramByIdCatalogYearBoundaries`, `AcademicDataStoreTest#testFindProgramByIdCatalogYearSelection` |
+| `catalogYear` | Earlier than every version | `1` (lowest valid), `2020`, `2024` (earliest − 1, below) | Returns empty `Optional` | `AcademicDataStoreTest#testFindProgramByIdCatalogYearBoundaries`, `AcademicDataStoreTest#testFindProgramByIdCatalogYearSelection` |
+| Stored versions | New version saved after startup | `2028` saved | Becomes the newest version for `null` | `AcademicDataStoreTest#testSaveProgramNewVersion` |
+| Program course IDs | All found in the catalog | `["A1", "B2"]` + elective `["E1"]` | Each expanded with title, credits, prerequisites, semesters offered, min grade; `unresolvedCourseIds = []` | `DegreeProgramServiceTest#testRequirementsAreExpanded` |
+| Program course IDs | Some missing from the catalog (in required and elective lists) | `"GHOST"` in both lists | Skipped in courses and credit totals; listed once in `unresolvedCourseIds` | `DegreeProgramServiceTest#testUnresolvedCourseIds` |
+| Program course IDs | No courses | `requiredCourseIds = null`, `electiveCourseIds = null` | Empty `requiredCourses`; one `ELECTIVES` category with no courses | `DegreeProgramServiceTest#testEmptyProgram` |
+| `requiredCoursesCredits` | Zero vs positive sum | `0` (empty program), `7` (3 + 4) | Sum of resolved required-course credits | `DegreeProgramServiceTest#testEmptyProgram`, `DegreeProgramServiceTest#testRequirementsAreExpanded` |
+| Model collections | Null lists on Op 6 models | `new DegreeRequirements(prog, null, null, null)`, `new ElectiveCategory("N", null)` | Replaced by empty lists (no `NullPointerException`) | `DegreeProgramServiceTest#testModelNullLists` |
+
+---
+
+## 6. API-Level Equivalence Partitions (`GET /programs/{programId}/requirements`)
+
+| Endpoint & Scenario | Partition / Boundary Tested | Expected HTTP Status & Body | Mapped Test Method(s) |
+| :--- | :--- | :--- | :--- |
+| `GET /programs/CS_BS/requirements` (no year) | `catalogYear` omitted | `200 OK`; `catalogYear = 2026`, `totalCreditsRequired = 120`, `requiredCourses` with credits/prerequisites/semesters, `electiveCategories[0].name = "ELECTIVES"`, `unresolvedCourseIds = []` | `ProgramControllerTest#testGetProgramRequirementsFound`, Postman #8 |
+| `GET /programs/CS_BS/requirements?catalogYear=2025` | Exact older version | `200 OK`; `catalogYear = 2025` (Postman also checks `totalCreditsRequired = 124`) | `ProgramControllerTest#testGetProgramRequirementsWithCatalogYear`, Postman #9 |
+| `GET /programs/CS_BS/requirements?catalogYear=1` | Lowest valid year (above `0`); earlier than every version | Passes validation and reaches the service; `404 Not Found` | `ProgramControllerTest#testGetProgramRequirementsMinimumValidYear` |
+| `GET /programs/CIVIL_ENG/requirements` | Unknown program | `404 Not Found` | `ProgramControllerTest#testGetProgramRequirementsNotFound`, Postman #10 |
+| `GET /programs/CS_BS/requirements?catalogYear=0` / `-2026` | Non-positive year: `0` (at), `-2026` (below) | `400 Bad Request`; service never called | `ProgramControllerTest#testGetProgramRequirementsInvalidYear` |
+| `GET /programs/CS_BS/requirements?catalogYear=abc` | Non-numeric year | `400 Bad Request` | `ProgramControllerTest#testGetProgramRequirementsNonNumericYear` |
+| `GET /programs/%20/requirements` | Blank `programId` | `400 Bad Request`; service never called | `ProgramControllerTest#testGetProgramRequirementsBlankId` |

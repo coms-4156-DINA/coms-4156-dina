@@ -286,6 +286,7 @@ Retrieves the curricular rules, core requirements, and elective tracks for a deg
   - `requiredCoursesCredits`: Sum of credits across `requiredCourses`.
   - `electiveCategories`: Elective groups with their eligible courses. Currently a single `ELECTIVES` category.
   - `unresolvedCourseIds`: Course IDs listed by the program but not found in the course catalog (normally empty).
+- **Equivalence Partitions & Boundary Mapping:** See sections 5–6 of [`docs/equivalence_partitions.md`](docs/equivalence_partitions.md).
 
 ---
 
@@ -576,7 +577,7 @@ npx newman run postman/DINA_API_Tests.postman_collection.json --env-var "baseUrl
 - **Testing Frameworks:** JUnit 5 (Jupiter), Mockito (test doubles), Spring WebMvcTest (`MockMvc`), and Spring Boot full-stack integration tests (`@SpringBootTest`).
 - **Test Results:** 103/103 tests passing (100% success rate across unit, controller, model, repository, class, and internal integration tests).
 - **Branch Coverage:** **83.91% branch coverage** (777/926 branches) and **95.79% instruction coverage** achieved in JaCoCo (`build/reports/jacoco/test/html/index.html`, exceeding the ≥ 80% T4 requirement).
-- **Equivalence Partitions & Boundaries:** Operation 4 unit and API partitions are mapped in [`docs/equivalence_partitions.md`](docs/equivalence_partitions.md).
+- **Equivalence Partitions & Boundaries:** Operation 4 and 6 unit and API partitions are mapped in [`docs/equivalence_partitions.md`](docs/equivalence_partitions.md).
 - **Committed Snapshot Location (T2 baseline):** `reports/jacoco/index.html` (regenerate into `reports/` before tagging T4).
 
 ---
