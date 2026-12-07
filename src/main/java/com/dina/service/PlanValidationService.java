@@ -12,6 +12,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -64,8 +65,6 @@ public final class PlanValidationService {
         final Set<String> seenIds = new HashSet<>();
         int totalCredits = 0;
 
-        // completed courses and currently enrolled courses are combined here
-        // TODO make sure failed courses are not part of completedCourseIDs
         final Set<String> completedCourseIds = extractCompletedCourseIds(
                 request.getCompletedCourses(), request.getCurrentEnrollment());
 
@@ -138,19 +137,40 @@ public final class PlanValidationService {
         final Set<String> set = new HashSet<>();
         if (completed != null) {
             for (final CompletedCourse cc : completed) {
-                if (cc.getCourseId() != null) {
-                    set.add(cc.getCourseId().trim().toUpperCase());
+                if (cc != null && cc.getCourseId() != null
+                        && isPassingCompletedGrade(cc.getGrade())) {
+                    set.add(cc.getCourseId().trim().toUpperCase(Locale.ROOT));
                 }
             }
         }
         if (current != null) {
             for (final String cur : current) {
                 if (cur != null) {
-                    set.add(cur.trim().toUpperCase());
+                    set.add(cur.trim().toUpperCase(Locale.ROOT));
                 }
             }
         }
         return set;
+    }
+
+    /**
+     * Returns whether a transcript grade counts as passed for prerequisites.
+     *
+     * @param grade recorded transcript grade
+     * @return true if passing, false if missing, failed, or withdrawn
+     */
+    private boolean isPassingCompletedGrade(final String grade) {
+        if (grade == null || grade.isBlank()) {
+            return false;
+        }
+        final String norm = grade.trim().toUpperCase(Locale.ROOT);
+        return !norm.startsWith("F")
+                && !norm.equals("W")
+                && !norm.equals("WU")
+                && !norm.equals("UW")
+                && !norm.equals("INC")
+                && !norm.equals("NP")
+                && !norm.equals("U");
     }
 
     private void checkTermAvailability(
@@ -225,14 +245,24 @@ public final class PlanValidationService {
                 if (t1 == null || t2 == null) {
                     continue;
                 }
-                final String[] first = t1.trim().split("\\s+", 2);
-                final String[] second = t2.trim().split("\\s+", 2);
+                final String trimmed1 = t1.trim();
+                final String trimmed2 = t2.trim();
+                if (trimmed1.isEmpty() || trimmed2.isEmpty()) {
+                    continue;
+                }
+                if (trimmed1.equalsIgnoreCase(trimmed2)) {
+                    return true;
+                }
+                final String[] first = trimmed1.split("\\s+", 2);
+                final String[] second = trimmed2.split("\\s+", 2);
                 if (first.length < 2 || second.length < 2) {
                     continue;
                 }
+                final String days1 = first[0].toUpperCase(Locale.ROOT);
+                final String days2 = second[0].toUpperCase(Locale.ROOT);
                 boolean sameDay = false;
-                for (int i = 0; i < first[0].length(); i++) {
-                    if (second[0].indexOf(first[0].charAt(i)) >= 0) {
+                for (int i = 0; i < days1.length(); i++) {
+                    if (days2.indexOf(days1.charAt(i)) >= 0) {
                         sameDay = true;
                         break;
                     }
@@ -243,28 +273,27 @@ public final class PlanValidationService {
                 final String[] firstTimes = first[1].split("-", 2);
                 final String[] secondTimes = second[1].split("-", 2);
                 if (firstTimes.length < 2 || secondTimes.length < 2) {
-                    if (t1.equals(t2)) {
-                        return true;
-                    }
                     continue;
                 }
                 try {
-                    final LocalTime firstStart =
-                            LocalTime.parse(firstTimes[0], TIME_FORMATTER);
-                    final LocalTime firstEnd =
-                            LocalTime.parse(firstTimes[1], TIME_FORMATTER);
-                    final LocalTime secondStart =
-                            LocalTime.parse(secondTimes[0], TIME_FORMATTER);
-                    final LocalTime secondEnd =
-                            LocalTime.parse(secondTimes[1], TIME_FORMATTER);
+                    final LocalTime firstStart = LocalTime.parse(
+                            firstTimes[0].trim(), TIME_FORMATTER);
+                    final LocalTime firstEnd = LocalTime.parse(
+                            firstTimes[1].trim(), TIME_FORMATTER);
+                    final LocalTime secondStart = LocalTime.parse(
+                            secondTimes[0].trim(), TIME_FORMATTER);
+                    final LocalTime secondEnd = LocalTime.parse(
+                            secondTimes[1].trim(), TIME_FORMATTER);
+                    if (!firstStart.isBefore(firstEnd)
+                            || !secondStart.isBefore(secondEnd)) {
+                        continue;
+                    }
                     if (firstStart.isBefore(secondEnd)
                             && secondStart.isBefore(firstEnd)) {
                         return true;
                     }
                 } catch (final DateTimeParseException e) {
-                    if (t1.equals(t2)) {
-                        return true;
-                    }
+                    continue;
                 }
             }
         }

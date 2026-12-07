@@ -282,4 +282,87 @@ public final class ModelTest {
         assertTrue(result.getEvaluations().isEmpty());
         assertTrue(result.getBestPlanByCriterion().isEmpty());
     }
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] Plan generation model tests
+    // -------------------------------------------------------------------------
+
+    /**
+     * Tests PlanGenerationRequest and PlanGenerationResult constructors,
+     * fluent builders, defensive copies, and null handling.
+     */
+    @Test
+    public void testPlanGenerationModels() {
+        final PlanGenerationRequest empty = new PlanGenerationRequest();
+        empty.setCompletedCourses(null);
+        empty.setInProgressCourses(null);
+        empty.setPreferredDepartments(null);
+        empty.setExcludedCourses(null);
+        empty.setDegreeRequirements(null);
+        assertTrue(empty.getCompletedCourses().isEmpty());
+        assertTrue(empty.getInProgressCourses().isEmpty());
+        assertTrue(empty.getPreferredDepartments().isEmpty());
+        assertTrue(empty.getExcludedCourses().isEmpty());
+        assertEquals(null, empty.getDegreeRequirements());
+
+        final DegreeProgram inline = new DegreeProgram(
+                "CUSTOM", "Custom Track", 2026, 6,
+                Collections.singletonList("COMSW1004"),
+                Collections.emptyList(), "C-");
+        final PlanGenerationRequest req = new PlanGenerationRequest(
+                "CS_BS",
+                Collections.singletonList(new CompletedCourse(
+                        "COMSW1004", "FALL2025", "A", 3)),
+                4,
+                "FALL2026")
+                .withCatalogYear(2026)
+                .withDegreeRequirements(inline)
+                .withInProgressCourses(Collections.singletonList("COMSW3134"))
+                .withCreditRange(6, 15)
+                .withPreferredDepartments(Collections.singletonList("COMS"))
+                .withCourseLoad("BALANCED")
+                .withExcludedCourses(Collections.singletonList("MATH1201"))
+                .withIncludeSummer(true)
+                .withMaxPlans(2);
+
+        inline.setProgramId("MUTATED");
+        assertEquals("CUSTOM", req.getDegreeRequirements().getProgramId());
+        assertEquals("CS_BS", req.getProgramId());
+        assertEquals(2026, req.getCatalogYear());
+        assertEquals(4, req.getSemestersRemaining());
+        assertEquals("FALL2026", req.getStartTerm());
+        assertEquals(6, req.getMinCreditsPerSemester());
+        assertEquals(15, req.getMaxCreditsPerSemester());
+        assertEquals("BALANCED", req.getCourseLoad());
+        assertTrue(req.isIncludeSummer());
+        assertEquals(2, req.getMaxPlans());
+        assertEquals(1, req.getInProgressCourses().size());
+        assertEquals(1, req.getPreferredDepartments().size());
+        assertEquals(1, req.getExcludedCourses().size());
+
+        final PlanGenerationResult res = new PlanGenerationResult(
+                "CS_BS", 2026, false, null, null, null, null);
+        assertEquals("CS_BS", res.getProgramId());
+        assertEquals(2026, res.getCatalogYear());
+        assertFalse(res.isDegreeCompletable());
+        assertTrue(res.getPlans().isEmpty());
+        assertTrue(res.getRemainingUnscheduledCourses().isEmpty());
+        assertTrue(res.getUnsatisfiedConstraints().isEmpty());
+        assertTrue(res.getLimitations().isEmpty());
+
+        final PlanGenerationResult mutable = new PlanGenerationResult();
+        mutable.setProgramId("CS_MS");
+        mutable.setCatalogYear(2025);
+        mutable.setDegreeCompletable(true);
+        mutable.setPlans(Collections.singletonList(
+                new CandidatePlan("P1", Collections.emptyList())));
+        mutable.setRemainingUnscheduledCourses(Collections.emptyList());
+        mutable.setUnsatisfiedConstraints(Collections.emptyList());
+        mutable.setLimitations(Collections.singletonList("Note"));
+        assertEquals("CS_MS", mutable.getProgramId());
+        assertEquals(2025, mutable.getCatalogYear());
+        assertTrue(mutable.isDegreeCompletable());
+        assertEquals(1, mutable.getPlans().size());
+        assertEquals(1, mutable.getLimitations().size());
+    }
 }
