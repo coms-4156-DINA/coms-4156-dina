@@ -514,6 +514,281 @@
 					}
 				}
 			]
+		},
+		{
+			"name": "16. Compare Plans - Default Criteria (Op 5)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"programId\": \"CS_MS\",\n    \"catalogYear\": 2026,\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3157\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 4}\n    ],\n    \"plans\": [\n        {\"planId\": \"SEQUENCED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4156\"]},\n            {\"term\": \"SPRING2027\", \"courseIds\": [\"COMSW4118\", \"COMSW4701\"]}\n        ]},\n        {\"planId\": \"RUSHED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4118\", \"COMSW4156\", \"COMSW4701\"]}\n        ]}\n    ]\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/plans/compare",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"plans",
+						"compare"
+					]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 200\", function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"pm.test(\"Each plan is evaluated in request order\", function () {",
+							"    var jsonData = pm.response.json();",
+							"    pm.expect(jsonData.programId).to.eql(\"CS_MS\");",
+							"    pm.expect(jsonData.evaluations.length).to.eql(2);",
+							"    pm.expect(jsonData.evaluations[0].planId).to.eql(\"SEQUENCED\");",
+							"    pm.expect(jsonData.evaluations[1].planId).to.eql(\"RUSHED\");",
+							"});",
+							"pm.test(\"Sequenced plan is feasible with balanced credits\", function () {",
+							"    var plan = pm.response.json().evaluations[0];",
+							"    pm.expect(plan.feasible).to.be.true;",
+							"    pm.expect(plan.issues).to.eql([]);",
+							"    pm.expect(plan.creditsPerSemester).to.eql([6, 6]);",
+							"    pm.expect(plan.totalCredits).to.eql(12);",
+							"    pm.expect(plan.creditSpread).to.eql(0);",
+							"    pm.expect(plan.outstandingRequirements).to.eql([]);",
+							"});",
+							"pm.test(\"Rushed plan flags a term-tagged unmet prerequisite\", function () {",
+							"    var plan = pm.response.json().evaluations[1];",
+							"    pm.expect(plan.feasible).to.be.false;",
+							"    pm.expect(plan.issues.length).to.eql(1);",
+							"    pm.expect(plan.issues[0].type).to.eql(\"UNMET_PREREQUISITE\");",
+							"    pm.expect(plan.issues[0].courseId).to.eql(\"COMSW4118\");",
+							"    pm.expect(plan.issues[0].message).to.match(/^\\[FALL2026\\] /);",
+							"});",
+							"pm.test(\"All three default criteria pick the feasible plan\", function () {",
+							"    pm.expect(pm.response.json().bestPlanByCriterion).to.eql({",
+							"        \"REQUIREMENTS_SATISFIED\": \"SEQUENCED\",",
+							"        \"CREDIT_BALANCE\": \"SEQUENCED\",",
+							"        \"CONFLICTS\": \"SEQUENCED\"",
+							"    });",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "17. Compare Plans - Requested Criterion & Default Plan IDs (Op 5)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"programId\": \"CS_MS\",\n    \"catalogYear\": 2026,\n    \"criteria\": [\"credit_balance\"],\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3157\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 4}\n    ],\n    \"plans\": [\n        {\"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4156\"]},\n            {\"term\": \"SPRING2027\", \"courseIds\": [\"COMSW4118\", \"COMSW4701\"]}\n        ]},\n        {\"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4118\", \"COMSW4156\", \"COMSW4701\"]}\n        ]}\n    ]\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/plans/compare",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"plans",
+						"compare"
+					]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 200\", function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"pm.test(\"Missing plan IDs default to PLAN_<position>\", function () {",
+							"    var evaluations = pm.response.json().evaluations;",
+							"    pm.expect(evaluations[0].planId).to.eql(\"PLAN_1\");",
+							"    pm.expect(evaluations[1].planId).to.eql(\"PLAN_2\");",
+							"});",
+							"pm.test(\"Only the normalized requested criterion is ranked\", function () {",
+							"    pm.expect(pm.response.json().bestPlanByCriterion).to.eql({",
+							"        \"CREDIT_BALANCE\": \"PLAN_1\"",
+							"    });",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "18. Compare Plans - Fewer Than Two Plans (400)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"programId\": \"CS_MS\",\n    \"catalogYear\": 2026,\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3157\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 4}\n    ],\n    \"plans\": [\n        {\"planId\": \"SEQUENCED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4156\"]},\n            {\"term\": \"SPRING2027\", \"courseIds\": [\"COMSW4118\", \"COMSW4701\"]}\n        ]}\n    ]\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/plans/compare",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"plans",
+						"compare"
+					]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 400\", function () {",
+							"    pm.response.to.have.status(400);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "19. Compare Plans - Unsupported Criterion (400)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"programId\": \"CS_MS\",\n    \"catalogYear\": 2026,\n    \"criteria\": [\"COST\"],\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3157\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 4}\n    ],\n    \"plans\": [\n        {\"planId\": \"SEQUENCED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4156\"]},\n            {\"term\": \"SPRING2027\", \"courseIds\": [\"COMSW4118\", \"COMSW4701\"]}\n        ]},\n        {\"planId\": \"RUSHED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4118\", \"COMSW4156\", \"COMSW4701\"]}\n        ]}\n    ]\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/plans/compare",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"plans",
+						"compare"
+					]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 400\", function () {",
+							"    pm.response.to.have.status(400);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "20. Compare Plans - Unknown Program (404)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"programId\": \"CIVIL_ENG\",\n    \"catalogYear\": 2026,\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3157\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 4}\n    ],\n    \"plans\": [\n        {\"planId\": \"SEQUENCED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4156\"]},\n            {\"term\": \"SPRING2027\", \"courseIds\": [\"COMSW4118\", \"COMSW4701\"]}\n        ]},\n        {\"planId\": \"RUSHED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4118\", \"COMSW4156\", \"COMSW4701\"]}\n        ]}\n    ]\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/plans/compare",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"plans",
+						"compare"
+					]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 404\", function () {",
+							"    pm.response.to.have.status(404);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "21. Compare Plans - Catalog Year Before Earliest Version (404)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"programId\": \"CS_BS\",\n    \"catalogYear\": 2020,\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3157\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 4}\n    ],\n    \"plans\": [\n        {\"planId\": \"SEQUENCED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4156\"]},\n            {\"term\": \"SPRING2027\", \"courseIds\": [\"COMSW4118\", \"COMSW4701\"]}\n        ]},\n        {\"planId\": \"RUSHED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4118\", \"COMSW4156\", \"COMSW4701\"]}\n        ]}\n    ]\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/plans/compare",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"plans",
+						"compare"
+					]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 404\", function () {",
+							"    pm.response.to.have.status(404);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
 		}
 	],
 	"variable": [

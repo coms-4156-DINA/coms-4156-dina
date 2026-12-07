@@ -18,7 +18,7 @@ The service maintains its own persistent, thread-safe academic datastore contain
 | Name | UNI | Assigned Responsibilities |
 | :--- | :--- | :--- |
 | **Dwarakesh Baraneetharan** | `db3881` | Project scaffold & architecture, Gradle build tooling, Checkstyle, JaCoCo, SpotBugs, CI workflow, Postman test suite, documentation, integration, and **Operation 4**: Generate valid semester plans (`POST /plans/generate`) |
-| **Ismael Hernandez** | `ih2427` | Operation 1: Search and retrieve courses (`GET /courses`, `GET /courses/{courseId}`) |
+| **Ismael Hernandez** | `ih2427` | Operation 1: Search and retrieve courses (`GET /courses`, `GET /courses/{courseId}`); Operation 5: Compare alternative plans (`POST /plans/compare`) |
 | **Anh Nguyen** | `ahn2130` | Operation 2: Validate proposed semester schedule (`GET /plans/validate`, `POST /plans/validate`) |
 | **Nicolas Tabet** | `nt2773` | Operation 3: Calculate degree progress (`GET /degree-audit`, `POST /degree-audit`) |
 
@@ -326,6 +326,97 @@ Constructs one or more valid, semester-by-semester candidate plans (`CandidatePl
     ]
   }
   ```
+
+---
+
+### 3.7 Compare Alternative Plans — `POST /plans/compare`
+Evaluates two or more multi-semester candidate plans against the same constraints and returns comparable metrics for each, plus the best plan per comparison criterion. Each semester is validated with the Operation 2 rules (prerequisites, duplicates, term offerings, time conflicts, 18-credit limit). Courses from earlier semesters count as completed for later ones (planned courses are assumed passed with an `A`). The full plan is then audited with the Operation 3 rules against the degree program.
+
+> Implemented as `POST` rather than the originally proposed `GET`, because the request body (multiple nested plans) is too large and structured for query parameters.
+
+- **HTTP Method:** `POST`
+- **Path:** `/plans/compare`
+- **Request Body (`PlanComparisonRequest`):**
+  - `programId` *(string, required)*: Degree program the plans are audited against (e.g., `CS_MS`).
+  - `catalogYear` *(integer, optional)*: Catalog year of the program rules; the newest version applies if omitted.
+  - `completedCourses` *(array of `CompletedCourse`, optional)*: Student transcript before the first planned semester.
+  - `plans` *(array of `CandidatePlan`, required, at least 2)*: Each with an optional `planId` (defaults to `PLAN_<position>`, starting at `PLAN_1`) and an ordered list of `semesters` (`term` + `courseIds`).
+  - `criteria` *(array of string, optional)*: Criteria to rank by, case-insensitive. Defaults to all three:
+    - `REQUIREMENTS_SATISFIED`: feasible plans first, then fewest outstanding requirements, then most credits toward the degree.
+    - `CREDIT_BALANCE`: feasible plans first, then smallest difference between the heaviest and lightest semester.
+    - `CONFLICTS`: fewest validation issues across all semesters.
+- **Side Effects:** None (read-only evaluation).
+- **Status Codes:**
+  - `200 OK`: Comparison completed; returns `PlanComparisonResult`.
+  - `400 BAD REQUEST`: Missing or blank `programId`, fewer than two plans, an unsupported or `null` criterion, or malformed JSON.
+  - `404 NOT FOUND`: `programId` (or a version at or before `catalogYear`) not found in the datastore.
+- **Sample Request:**
+  ```json
+  {
+    "programId": "CS_MS",
+    "catalogYear": 2026,
+    "completedCourses": [
+      {"courseId": "COMSW1004", "term": "FALL2024", "grade": "A", "credits": 3},
+      {"courseId": "COMSW3134", "term": "SPRING2025", "grade": "A", "credits": 3},
+      {"courseId": "COMSW3157", "term": "FALL2025", "grade": "A", "credits": 4}
+    ],
+    "plans": [
+      {"planId": "SEQUENCED", "semesters": [
+        {"term": "FALL2026", "courseIds": ["COMSW3827", "COMSW4156"]},
+        {"term": "SPRING2027", "courseIds": ["COMSW4118", "COMSW4701"]}
+      ]},
+      {"planId": "RUSHED", "semesters": [
+        {"term": "FALL2026", "courseIds": ["COMSW3827", "COMSW4118", "COMSW4156", "COMSW4701"]}
+      ]}
+    ]
+  }
+  ```
+- **Sample Response (200 OK)** (second evaluation trimmed):
+  ```json
+  {
+    "programId": "CS_MS",
+    "evaluations": [
+      {
+        "planId": "SEQUENCED",
+        "feasible": true,
+        "totalCredits": 12,
+        "creditsPerSemester": [6, 6],
+        "creditSpread": 0,
+        "issues": [],
+        "requirementsFulfilled": ["COMSW4156", "COMSW4118", "ELECTIVE: COMSW4701"],
+        "outstandingRequirements": [],
+        "creditsTowardDegree": 22,
+        "degreeCompleted": false
+      },
+      {
+        "planId": "RUSHED",
+        "feasible": false,
+        "creditsPerSemester": [12],
+        "issues": [
+          {
+            "type": "UNMET_PREREQUISITE",
+            "courseId": "COMSW4118",
+            "conflictingCourseId": "COMSW3827",
+            "message": "[FALL2026] Prerequisite COMSW3827 not met for COMSW4118."
+          }
+        ]
+      }
+    ],
+    "bestPlanByCriterion": {
+      "REQUIREMENTS_SATISFIED": "SEQUENCED",
+      "CREDIT_BALANCE": "SEQUENCED",
+      "CONFLICTS": "SEQUENCED"
+    }
+  }
+  ```
+- **Response Fields (per evaluation):**
+  - `feasible`: `true` if no semester has a validation issue.
+  - `totalCredits` / `creditsPerSemester` / `creditSpread`: Planned credits overall, per semester, and the max-minus-min semester load.
+  - `issues`: Operation 2 validation issues, with each message prefixed by its term (e.g., `[FALL2026]`).
+  - `requirementsFulfilled` / `outstandingRequirements` / `creditsTowardDegree` / `degreeCompleted`: Operation 3 audit of the transcript plus every planned course. Note that the audit counts every planned course, even in an infeasible plan.
+- **Ties:** When plans tie on a criterion, the plan listed first in the request wins.
+- **Bad Usage Example:** Sending a single plan (`"plans": [ ... one plan ... ]`) or `"criteria": ["COST"]` returns `400 BAD REQUEST`; nothing is compared.
+
 - **Equivalence Partitions & Boundary Mapping:** See [`docs/equivalence_partitions.md`](docs/equivalence_partitions.md).
 
 ---
@@ -458,12 +549,12 @@ In accordance with course guidelines for team projects, team DINA utilized "huma
 
 - **AI Tools Employed:** 
   - **Claude 5 Sonnet** (via Claude Code CLI and Cursor IDE) for build file scaffolding, domain modeling, validation algorithms, unit test doubles, and Operation 4 (`POST /plans/generate`) boilerplate/helper blocks (fluent builders, defensive-copy setters, grade mapping, test fixtures, Postman assertions).
-  - **Claude Opus 5.5** (via Claude Code CLI) for Operation 1 tests, Operation 5 tests, and Operation 6 implementation/tests.
+  - **Claude Opus 5.5** (via Claude Code CLI) for Operation 1 tests, Operation 5 tests, Postman requests, and README section, and Operation 6 implementation/tests.
   - **GitHub Copilot** (via GitHub Student Developer Pack) for contextual inline auto-completion and test fixture generation.
 - **Where Obtained:** Personal student developer subscriptions and GitHub Student Developer Pack.
 - **How Utilized:** Pair-programming workflow where human developers defined system architecture, interfaces, and constraints, prompted the LLM for initial implementation drafts, and manually reviewed, debugged, and formatted the outputs to adhere to COMS 4156 style policies.
 - **Prompt Details & Transcripts:** Detailed prompts, configurations, and conversation logs are documented in [`docs/ai_usage_log.md`](docs/ai_usage_log.md).
 - **Code Marking:** Rather than ambiguous blanket file markings, AI-assisted code is explicitly demarcated at the granular method and block level using clear banner comments (e.g., `// [AI-Assisted: Claude 5 Sonnet] <Task>`), cleanly distinguishing human-engineered architecture from AI-assisted boilerplate and helpers. A comprehensive mapping is documented in [`docs/ai_usage_log.md`](docs/ai_usage_log.md).
 - **Token Consumption Metrics (for University Data Collection):**
-  - **Total Tokens Used:** **~209,200 tokens** across all tools (Scaffolding: 28k, Domain models: 35k, Services: 38k, Unit & Mock testing: 44k, API tests & docs: 20k, Operation 4: 44.2k). See breakdown in [`docs/ai_usage_log.md`](docs/ai_usage_log.md).
+  - **Total Tokens Used:** **~231,200 tokens** across all tools (Scaffolding: 28k, Domain models: 35k, Services: 38k, Unit & Mock testing: 66k, API tests & docs: 20k, Operation 4: 44.2k). See breakdown in [`docs/ai_usage_log.md`](docs/ai_usage_log.md).
 

@@ -249,8 +249,10 @@ public final class PlanControllerTest {
                 COMPARE_PAYLOAD.replace("\"CS_MS\"", "null"),
                 COMPARE_PAYLOAD.replace("\"CS_MS\"", "\" \""),
                 "{\"programId\": \"CS_MS\", \"plans\": [{}]}",
+                "{\"programId\": \"CS_MS\", \"plans\": []}",
                 COMPARE_PAYLOAD.replace("\"CONFLICTS\"", "\"COST\""),
-                COMPARE_PAYLOAD.replace("\"CONFLICTS\"", "null"));
+                COMPARE_PAYLOAD.replace("\"CONFLICTS\"", "null"),
+                "{\"programId\": \"CS_MS\", \"plans\": [{}");
         for (final String payload : payloads) {
             mockMvc.perform(post("/plans/compare")
                             .contentType(MediaType.APPLICATION_JSON)
