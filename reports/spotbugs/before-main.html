@@ -1,0 +1,413 @@
+
+<!DOCTYPE html
+  PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+   <head>
+      <meta charset="UTF-8"/>
+      <title>SpotBugs Report</title>
+      <style type="text/css">
+		.tablerow0 {
+			background: #EEEEEE;
+		}
+
+		.tablerow1 {
+			background: white;
+		}
+
+		.detailrow0 {
+			background: #EEEEEE;
+		}
+
+		.detailrow1 {
+			background: white;
+		}
+
+		.tableheader {
+			background: #b9b9fe;
+			font-size: larger;
+		}
+
+		.tablerow0:hover, .tablerow1:hover {
+			background: #aaffaa;
+		}
+
+		.priority-1 {
+				color: red;
+				font-weight: bold;
+		}
+		.priority-2 {
+				color: orange;
+				font-weight: bold;
+		}
+		.priority-3 {
+				color: green;
+				font-weight: bold;
+		}
+		.priority-4 {
+				color: blue;
+				font-weight: bold;
+		}
+		</style>
+      <script type="text/javascript">
+			function toggleRow(elid) {
+				if (document.getElementById) {
+					element = document.getElementById(elid);
+					if (element) {
+						if (element.style.display == 'none') {
+							element.style.display = 'block';
+							//window.status = 'Toggle on!';
+						} else {
+							element.style.display = 'none';
+							//window.status = 'Toggle off!';
+						}
+					}
+				}
+			}
+		</script>
+   </head>
+   <body>
+      <h1>
+         <a href="https://spotbugs.github.io/">SpotBugs</a> Report</h1>
+      <h2>Project Information</h2>
+      <p>Project: 
+		dina (spotbugsMain)</p>
+      <p>SpotBugs version: 4.8.6</p>
+      <p>Code analyzed:</p>
+      <ul>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\controller\CourseController.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\controller\DegreeAuditController.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\controller\PlanController.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\controller\ProgramController.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\DinaApplication.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\CandidatePlan.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\CompletedCourse.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\Course.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\DegreeAuditRequest.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\DegreeAuditResult.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\DegreeProgram.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\DegreeRequirements.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\ElectiveCategory.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\PlanComparisonRequest.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\PlanComparisonResult.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\PlanEvaluation.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\PlanGenerationRequest.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\PlanGenerationResult.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\PlanSemester.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\RequirementCourse.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\ScheduleValidationRequest.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\ScheduleValidationResult.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\model\ValidationIssue.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\repository\AcademicDataStore.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\repository\CourseRepository.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\service\CourseService.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\service\DegreeAuditService.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\service\DegreeProgramService.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\service\PlanComparisonService.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\service\PlanGenerationService$PlanningContext.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\service\PlanGenerationService$PlanStrategy.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\service\PlanGenerationService$SimulationOutcome.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\service\PlanGenerationService.class</li>
+         <li>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main\com\dina\service\PlanValidationService.class</li>
+      </ul>
+      <p>
+         <br/>
+         <br/>
+      </p>
+      <h2>Metrics</h2>
+      <p>2347 lines of code analyzed,
+	in 34 classes, 
+	in 5 packages.</p>
+      <table width="500" cellpadding="5" cellspacing="2">
+         <tr class="tableheader">
+            <th align="left">Metric</th>
+            <th align="right">Total</th>
+            <th align="right">Density*</th>
+         </tr>
+         <tr class="tablerow0">
+            <td>High Priority Warnings</td>
+            <td align="right"/>
+            <td align="right">0.00</td>
+         </tr>
+         <tr class="tablerow1">
+            <td>Medium Priority Warnings</td>
+            <td align="right"/>
+            <td align="right">0.00</td>
+         </tr>
+         <tr class="tablerow1">
+            <td>Low Priority Warnings</td>
+            <td align="right">14</td>
+            <td align="right">5.97</td>
+         </tr>
+         <tr class="$totalClass">
+            <td>
+               <b>Total Warnings</b>
+            </td>
+            <td align="right">
+               <b>14</b>
+            </td>
+            <td align="right">
+               <b>5.97</b>
+            </td>
+         </tr>
+      </table>
+      <p>
+         <i>(* Defects per Thousand lines of non-commenting source statements)</i>
+      </p>
+      <p>
+         <br/>
+         <br/>
+      </p>
+      <h2>Contents</h2>
+      <ul>
+         <li>
+            <a href="#Warnings_I18N">Internationalization Warnings</a>
+         </li>
+         <li>
+            <a href="#Details">Details</a>
+         </li>
+      </ul>
+      <h1>Summary</h1>
+      <table width="500" cellpadding="5" cellspacing="2">
+         <tr class="tableheader">
+            <th align="left">Warning Type</th>
+            <th align="right">Number</th>
+         </tr>
+         <tr class="tablerow0">
+            <td>
+               <a href="#Warnings_I18N">Internationalization Warnings</a>
+            </td>
+            <td align="right">14</td>
+         </tr>
+         <tr class="tablerow1">
+            <td>
+               <b>Total</b>
+            </td>
+            <td align="right">
+               <b>14</b>
+            </td>
+         </tr>
+      </table>
+      <h1>Warnings</h1>
+      <p>Click on a warning row to see full context information.</p>
+      <h2>
+         <a name="Warnings_I18N">Internationalization Warnings</a>
+      </h2>
+      <table class="warningtable" width="100%" cellspacing="0">
+         <tr class="tableheader">
+            <th align="left">Code</th>
+            <th align="left">Warning</th>
+         </tr>
+         <tr class="tablerow1" onclick="toggleRow('d1e86');">
+            <td>
+               <span class="priority-3">Dm</span>
+            </td>
+            <td>Use of non-localized String.toUpperCase() or String.toLowerCase() in com.dina.repository.AcademicDataStore.containsTerm(List, String)</td>
+         </tr>
+         <tr class="detailrow1">
+            <td/>
+            <td>
+               <p id="d1e86" style="display: none;">
+                  <a href="#DM_CONVERT_CASE">Bug type DM_CONVERT_CASE (click for details)</a>
+                  <br/>In class com.dina.repository.AcademicDataStore<br/>In method com.dina.repository.AcademicDataStore.containsTerm(List, String)<br/>At AcademicDataStore.java:[line 250]</p>
+            </td>
+         </tr>
+         <tr class="tablerow0" onclick="toggleRow('d1e98');">
+            <td>
+               <span class="priority-3">Dm</span>
+            </td>
+            <td>Use of non-localized String.toUpperCase() or String.toLowerCase() in com.dina.repository.AcademicDataStore.findCourseById(String)</td>
+         </tr>
+         <tr class="detailrow0">
+            <td/>
+            <td>
+               <p id="d1e98" style="display: none;">
+                  <a href="#DM_CONVERT_CASE">Bug type DM_CONVERT_CASE (click for details)</a>
+                  <br/>In class com.dina.repository.AcademicDataStore<br/>In method com.dina.repository.AcademicDataStore.findCourseById(String)<br/>At AcademicDataStore.java:[line 186]</p>
+            </td>
+         </tr>
+         <tr class="tablerow1" onclick="toggleRow('d1e110');">
+            <td>
+               <span class="priority-3">Dm</span>
+            </td>
+            <td>Use of non-localized String.toUpperCase() or String.toLowerCase() in com.dina.repository.AcademicDataStore.findProgramById(String, Integer)</td>
+         </tr>
+         <tr class="detailrow1">
+            <td/>
+            <td>
+               <p id="d1e110" style="display: none;">
+                  <a href="#DM_CONVERT_CASE">Bug type DM_CONVERT_CASE (click for details)</a>
+                  <br/>In class com.dina.repository.AcademicDataStore<br/>In method com.dina.repository.AcademicDataStore.findProgramById(String, Integer)<br/>At AcademicDataStore.java:[line 271]</p>
+            </td>
+         </tr>
+         <tr class="tablerow0" onclick="toggleRow('d1e122');">
+            <td>
+               <span class="priority-3">Dm</span>
+            </td>
+            <td>Use of non-localized String.toUpperCase() or String.toLowerCase() in com.dina.repository.AcademicDataStore.matchesSearch(Course, String, Integer, Integer, String, String)</td>
+         </tr>
+         <tr class="detailrow0">
+            <td/>
+            <td>
+               <p id="d1e122" style="display: none;">
+                  <a href="#DM_CONVERT_CASE">Bug type DM_CONVERT_CASE (click for details)</a>
+                  <br/>In class com.dina.repository.AcademicDataStore<br/>In method com.dina.repository.AcademicDataStore.matchesSearch(Course, String, Integer, Integer, String, String)<br/>At AcademicDataStore.java:[line 230]<br/>Another occurrence at AcademicDataStore.java:[line 232]<br/>Another occurrence at AcademicDataStore.java:[line 234]<br/>Another occurrence at AcademicDataStore.java:[line 236]</p>
+            </td>
+         </tr>
+         <tr class="tablerow1" onclick="toggleRow('d1e140');">
+            <td>
+               <span class="priority-3">Dm</span>
+            </td>
+            <td>Use of non-localized String.toUpperCase() or String.toLowerCase() in com.dina.repository.AcademicDataStore.saveCourse(Course)</td>
+         </tr>
+         <tr class="detailrow1">
+            <td/>
+            <td>
+               <p id="d1e140" style="display: none;">
+                  <a href="#DM_CONVERT_CASE">Bug type DM_CONVERT_CASE (click for details)</a>
+                  <br/>In class com.dina.repository.AcademicDataStore<br/>In method com.dina.repository.AcademicDataStore.saveCourse(Course)<br/>At AcademicDataStore.java:[line 300]</p>
+            </td>
+         </tr>
+         <tr class="tablerow0" onclick="toggleRow('d1e152');">
+            <td>
+               <span class="priority-3">Dm</span>
+            </td>
+            <td>Use of non-localized String.toUpperCase() or String.toLowerCase() in com.dina.repository.AcademicDataStore.saveProgram(DegreeProgram)</td>
+         </tr>
+         <tr class="detailrow0">
+            <td/>
+            <td>
+               <p id="d1e152" style="display: none;">
+                  <a href="#DM_CONVERT_CASE">Bug type DM_CONVERT_CASE (click for details)</a>
+                  <br/>In class com.dina.repository.AcademicDataStore<br/>In method com.dina.repository.AcademicDataStore.saveProgram(DegreeProgram)<br/>At AcademicDataStore.java:[line 307]</p>
+            </td>
+         </tr>
+         <tr class="tablerow1" onclick="toggleRow('d1e164');">
+            <td>
+               <span class="priority-3">Dm</span>
+            </td>
+            <td>Use of non-localized String.toUpperCase() or String.toLowerCase() in com.dina.service.DegreeAuditService.auditDegreeProgress(DegreeAuditRequest)</td>
+         </tr>
+         <tr class="detailrow1">
+            <td/>
+            <td>
+               <p id="d1e164" style="display: none;">
+                  <a href="#DM_CONVERT_CASE">Bug type DM_CONVERT_CASE (click for details)</a>
+                  <br/>In class com.dina.service.DegreeAuditService<br/>In method com.dina.service.DegreeAuditService.auditDegreeProgress(DegreeAuditRequest)<br/>At DegreeAuditService.java:[line 66]<br/>Another occurrence at DegreeAuditService.java:[line 88]<br/>Another occurrence at DegreeAuditService.java:[line 97]<br/>Another occurrence at DegreeAuditService.java:[line 110]</p>
+            </td>
+         </tr>
+         <tr class="tablerow0" onclick="toggleRow('d1e182');">
+            <td>
+               <span class="priority-3">Dm</span>
+            </td>
+            <td>Use of non-localized String.toUpperCase() or String.toLowerCase() in com.dina.service.DegreeAuditService.letterGradeToPoints(String)</td>
+         </tr>
+         <tr class="detailrow0">
+            <td/>
+            <td>
+               <p id="d1e182" style="display: none;">
+                  <a href="#DM_CONVERT_CASE">Bug type DM_CONVERT_CASE (click for details)</a>
+                  <br/>In class com.dina.service.DegreeAuditService<br/>In method com.dina.service.DegreeAuditService.letterGradeToPoints(String)<br/>At DegreeAuditService.java:[line 151]</p>
+            </td>
+         </tr>
+         <tr class="tablerow1" onclick="toggleRow('d1e194');">
+            <td>
+               <span class="priority-3">Dm</span>
+            </td>
+            <td>Use of non-localized String.toUpperCase() or String.toLowerCase() in com.dina.service.DegreeAuditService.meetsMinimumGrade(String, String)</td>
+         </tr>
+         <tr class="detailrow1">
+            <td/>
+            <td>
+               <p id="d1e194" style="display: none;">
+                  <a href="#DM_CONVERT_CASE">Bug type DM_CONVERT_CASE (click for details)</a>
+                  <br/>In class com.dina.service.DegreeAuditService<br/>In method com.dina.service.DegreeAuditService.meetsMinimumGrade(String, String)<br/>At DegreeAuditService.java:[line 176]</p>
+            </td>
+         </tr>
+         <tr class="tablerow0" onclick="toggleRow('d1e206');">
+            <td>
+               <span class="priority-3">Dm</span>
+            </td>
+            <td>Use of non-localized String.toUpperCase() or String.toLowerCase() in com.dina.service.PlanComparisonService.comparePlans(PlanComparisonRequest)</td>
+         </tr>
+         <tr class="detailrow0">
+            <td/>
+            <td>
+               <p id="d1e206" style="display: none;">
+                  <a href="#DM_CONVERT_CASE">Bug type DM_CONVERT_CASE (click for details)</a>
+                  <br/>In class com.dina.service.PlanComparisonService<br/>In method com.dina.service.PlanComparisonService.comparePlans(PlanComparisonRequest)<br/>At PlanComparisonService.java:[line 104]</p>
+            </td>
+         </tr>
+         <tr class="tablerow1" onclick="toggleRow('d1e219');">
+            <td>
+               <span class="priority-3">Dm</span>
+            </td>
+            <td>Use of non-localized String.toUpperCase() or String.toLowerCase() in com.dina.service.PlanComparisonService.isSupportedCriterion(String)</td>
+         </tr>
+         <tr class="detailrow1">
+            <td/>
+            <td>
+               <p id="d1e219" style="display: none;">
+                  <a href="#DM_CONVERT_CASE">Bug type DM_CONVERT_CASE (click for details)</a>
+                  <br/>In class com.dina.service.PlanComparisonService<br/>In method com.dina.service.PlanComparisonService.isSupportedCriterion(String)<br/>At PlanComparisonService.java:[line 79]</p>
+            </td>
+         </tr>
+         <tr class="tablerow0" onclick="toggleRow('d1e231');">
+            <td>
+               <span class="priority-3">Dm</span>
+            </td>
+            <td>Use of non-localized String.toUpperCase() or String.toLowerCase() in com.dina.service.PlanValidationService.checkPrerequisites(Course, Set, List)</td>
+         </tr>
+         <tr class="detailrow0">
+            <td/>
+            <td>
+               <p id="d1e231" style="display: none;">
+                  <a href="#DM_CONVERT_CASE">Bug type DM_CONVERT_CASE (click for details)</a>
+                  <br/>In class com.dina.service.PlanValidationService<br/>In method com.dina.service.PlanValidationService.checkPrerequisites(Course, Set, List)<br/>At PlanValidationService.java:[line 209]</p>
+            </td>
+         </tr>
+         <tr class="tablerow1" onclick="toggleRow('d1e243');">
+            <td>
+               <span class="priority-3">Dm</span>
+            </td>
+            <td>Use of non-localized String.toUpperCase() or String.toLowerCase() in com.dina.service.PlanValidationService.checkTermAvailability(Course, String, List)</td>
+         </tr>
+         <tr class="detailrow1">
+            <td/>
+            <td>
+               <p id="d1e243" style="display: none;">
+                  <a href="#DM_CONVERT_CASE">Bug type DM_CONVERT_CASE (click for details)</a>
+                  <br/>In class com.dina.service.PlanValidationService<br/>In method com.dina.service.PlanValidationService.checkTermAvailability(Course, String, List)<br/>At PlanValidationService.java:[line 184]<br/>Another occurrence at PlanValidationService.java:[line 189]</p>
+            </td>
+         </tr>
+         <tr class="tablerow0" onclick="toggleRow('d1e257');">
+            <td>
+               <span class="priority-3">Dm</span>
+            </td>
+            <td>Use of non-localized String.toUpperCase() or String.toLowerCase() in com.dina.service.PlanValidationService.validateSchedule(ScheduleValidationRequest)</td>
+         </tr>
+         <tr class="detailrow0">
+            <td/>
+            <td>
+               <p id="d1e257" style="display: none;">
+                  <a href="#DM_CONVERT_CASE">Bug type DM_CONVERT_CASE (click for details)</a>
+                  <br/>In class com.dina.service.PlanValidationService<br/>In method com.dina.service.PlanValidationService.validateSchedule(ScheduleValidationRequest)<br/>At PlanValidationService.java:[line 75]</p>
+            </td>
+         </tr>
+      </table>
+      <h1>
+         <a name="Details">Details</a>
+      </h1>
+      <h2>
+         <a name="DM_CONVERT_CASE">DM_CONVERT_CASE: Consider using Locale parameterized version of invoked method</a>
+      </h2>
+
+  <p> A String is being converted to upper or lowercase, using the platform's default encoding. This may
+      result in improper conversions when used with international characters. Use the </p>
+      <ul>
+    <li>String.toUpperCase( Locale l )</li>
+    <li>String.toLowerCase( Locale l )</li>
+    </ul>
+      <p>versions instead.</p>
+
+    </body>
+</html>

@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlanEvaluation.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.model</a> &gt; <span class="el_source">PlanEvaluation.java</span></div><h1>PlanEvaluation.java</h1><pre class="source lang-java linenums">package com.dina.model;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+// metrics computed for single candidate plan during comparison.
+public final class PlanEvaluation {
+
+    /** id of the evaluated plan. */
+    private String planId;
+
+    /** true if every semester in plan passes validation. */
+    private boolean feasible;
+
+    /** total credits across all semesters of the plan. */
+    private int totalCredits;
+
+    /** credits scheduled in each semester, in plan order. */
+<span class="fc" id="L20">    private List&lt;Integer&gt; creditsPerSemester = new ArrayList&lt;&gt;();</span>
+
+    /** difference between the heaviest and lightest semester. */
+    private int creditSpread;
+
+    /** issues found with messages prefixed by term. */
+<span class="fc" id="L26">    private List&lt;ValidationIssue&gt; issues = new ArrayList&lt;&gt;();</span>
+
+    /** degree requirements satisfied after completing plan. */
+<span class="fc" id="L29">    private List&lt;String&gt; requirementsFulfilled = new ArrayList&lt;&gt;();</span>
+
+    /** degree requirements still outstanding after plan. */
+<span class="fc" id="L32">    private List&lt;String&gt; outstandingRequirements = new ArrayList&lt;&gt;();</span>
+
+    /** credits counted toward the degree after plan. */
+    private int creditsTowardDegree;
+
+    /** true if degree is complete after the plan. */
+    private boolean degreeCompleted;
+
+    /** default constructor for deserialization. */
+<span class="fc" id="L41">    public PlanEvaluation() {</span>
+<span class="fc" id="L42">    }</span>
+
+    /**
+     * gets plan id.
+     *
+     * @return plan id
+     */
+    public String getPlanId() {
+<span class="fc" id="L50">        return planId;</span>
+    }
+
+    /**
+     * sets plan id.
+     *
+     * @param planId plan ID
+     */
+    public void setPlanId(final String planId) {
+<span class="fc" id="L59">        this.planId = planId;</span>
+<span class="fc" id="L60">    }</span>
+
+    /**
+     * checks feasibility.
+     *
+     * @return true if every semester is valid
+     */
+    public boolean isFeasible() {
+<span class="fc" id="L68">        return feasible;</span>
+    }
+
+    /**
+     * sets feasibility.
+     *
+     * @param feasible feasibility flag
+     */
+    public void setFeasible(final boolean feasible) {
+<span class="fc" id="L77">        this.feasible = feasible;</span>
+<span class="fc" id="L78">    }</span>
+
+    /**
+     * gets total credits.
+     *
+     * @return total credits
+     */
+    public int getTotalCredits() {
+<span class="fc" id="L86">        return totalCredits;</span>
+    }
+
+    /**
+     * sets total credits.
+     *
+     * @param totalCredits total credits
+     */
+    public void setTotalCredits(final int totalCredits) {
+<span class="fc" id="L95">        this.totalCredits = totalCredits;</span>
+<span class="fc" id="L96">    }</span>
+
+    /**
+     * gets credits per semester.
+     *
+     * @return credits per semester
+     */
+    public List&lt;Integer&gt; getCreditsPerSemester() {
+<span class="fc" id="L104">        return Collections.unmodifiableList(creditsPerSemester);</span>
+    }
+
+    /**
+     * sets credits per semester.
+     *
+     * @param creditsPerSemester credits per semester
+     */
+    public void setCreditsPerSemester(
+            final List&lt;Integer&gt; creditsPerSemester) {
+<span class="fc bfc" id="L114" title="All 2 branches covered.">        this.creditsPerSemester = (creditsPerSemester == null)</span>
+<span class="fc" id="L115">                ? new ArrayList&lt;&gt;() : new ArrayList&lt;&gt;(creditsPerSemester);</span>
+<span class="fc" id="L116">    }</span>
+
+    /**
+     * gets credit spread.
+     *
+     * @return heaviest minus lightest semester credits
+     */
+    public int getCreditSpread() {
+<span class="fc" id="L124">        return creditSpread;</span>
+    }
+
+    /**
+     * sets credit spread.
+     *
+     * @param creditSpread credit spread
+     */
+    public void setCreditSpread(final int creditSpread) {
+<span class="fc" id="L133">        this.creditSpread = creditSpread;</span>
+<span class="fc" id="L134">    }</span>
+
+    /**
+     * gets validation issues.
+     *
+     * @return validation issues
+     */
+    public List&lt;ValidationIssue&gt; getIssues() {
+<span class="fc" id="L142">        return Collections.unmodifiableList(issues);</span>
+    }
+
+    /**
+     * sets validation issues.
+     *
+     * @param issues validation issues
+     */
+    public void setIssues(final List&lt;ValidationIssue&gt; issues) {
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        this.issues = issues == null</span>
+<span class="fc" id="L152">                ? new ArrayList&lt;&gt;() : new ArrayList&lt;&gt;(issues);</span>
+<span class="fc" id="L153">    }</span>
+
+    /**
+     * gets fulfilled requirements.
+     *
+     * @return fulfilled requirements
+     */
+    public List&lt;String&gt; getRequirementsFulfilled() {
+<span class="fc" id="L161">        return Collections.unmodifiableList(requirementsFulfilled);</span>
+    }
+
+    /**
+     * sets fulfilled requirements.
+     *
+     * @param requirementsFulfilled fulfilled requirements
+     */
+    public void setRequirementsFulfilled(
+            final List&lt;String&gt; requirementsFulfilled) {
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        this.requirementsFulfilled = (requirementsFulfilled == null)</span>
+<span class="fc" id="L172">                ? new ArrayList&lt;&gt;() : new ArrayList&lt;&gt;(requirementsFulfilled);</span>
+<span class="fc" id="L173">    }</span>
+
+    /**
+     * gets outstanding requirements.
+     *
+     * @return outstanding requirements
+     */
+    public List&lt;String&gt; getOutstandingRequirements() {
+<span class="fc" id="L181">        return Collections.unmodifiableList(outstandingRequirements);</span>
+    }
+
+    /**
+     * sets outstanding requirements.
+     *
+     * @param outstandingRequirements outstanding requirements
+     */
+    public void setOutstandingRequirements(
+            final List&lt;String&gt; outstandingRequirements) {
+<span class="fc bfc" id="L191" title="All 2 branches covered.">        this.outstandingRequirements = (outstandingRequirements == null)</span>
+<span class="fc" id="L192">                ? new ArrayList&lt;&gt;()</span>
+<span class="fc" id="L193">                : new ArrayList&lt;&gt;(outstandingRequirements);</span>
+<span class="fc" id="L194">    }</span>
+
+    /**
+     * gets credits toward degree.
+     *
+     * @return credits toward degree
+     */
+    public int getCreditsTowardDegree() {
+<span class="fc" id="L202">        return creditsTowardDegree;</span>
+    }
+
+    /**
+     * sets credits toward degree.
+     *
+     * @param creditsTowardDegree credits toward degree
+     */
+    public void setCreditsTowardDegree(final int creditsTowardDegree) {
+<span class="fc" id="L211">        this.creditsTowardDegree = creditsTowardDegree;</span>
+<span class="fc" id="L212">    }</span>
+
+    /**
+     * checks if the degree is complete after the plan.
+     *
+     * @return true if degree completed
+     */
+    public boolean isDegreeCompleted() {
+<span class="fc" id="L220">        return degreeCompleted;</span>
+    }
+
+    /**
+     * sets degree completion flag.
+     *
+     * @param degreeCompleted degree completion flag
+     */
+    public void setDegreeCompleted(final boolean degreeCompleted) {
+<span class="fc" id="L229">        this.degreeCompleted = degreeCompleted;</span>
+<span class="fc" id="L230">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

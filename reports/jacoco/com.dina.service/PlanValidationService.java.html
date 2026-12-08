@@ -6,9 +6,13 @@ import com.dina.model.ScheduleValidationRequest;
 import com.dina.model.ScheduleValidationResult;
 import com.dina.model.ValidationIssue;
 import com.dina.repository.CourseRepository;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -22,6 +26,10 @@ public final class PlanValidationService {
     /** Maximum allowed credits per semester term. */
     public static final int MAX_CREDITS_PER_SEMESTER = 18;
 
+    /** Parses meeting-time hours with one or two digits. */
+<span class="fc" id="L30">    private static final DateTimeFormatter TIME_FORMATTER =</span>
+<span class="fc" id="L31">            DateTimeFormatter.ofPattern(&quot;H:mm&quot;);</span>
+
     /** Course repository for catalog lookups. */
     private final CourseRepository courseRepository;
 
@@ -30,9 +38,9 @@ public final class PlanValidationService {
      *
      * @param courseRepository course data repository
      */
-<span class="fc" id="L33">    public PlanValidationService(final CourseRepository courseRepository) {</span>
-<span class="fc" id="L34">        this.courseRepository = courseRepository;</span>
-<span class="fc" id="L35">    }</span>
+<span class="fc" id="L41">    public PlanValidationService(final CourseRepository courseRepository) {</span>
+<span class="fc" id="L42">        this.courseRepository = courseRepository;</span>
+<span class="fc" id="L43">    }</span>
 
     /**
      * Validates a proposed semester schedule.
@@ -43,71 +51,72 @@ public final class PlanValidationService {
     public ScheduleValidationResult validateSchedule(
             final ScheduleValidationRequest request
     ) {
-<span class="pc bpc" id="L46" title="1 of 4 branches missed.">        if (request == null || request.getCourseIds().isEmpty()) {</span>
-<span class="fc" id="L47">            final List&lt;ValidationIssue&gt; issues = new ArrayList&lt;&gt;();</span>
-<span class="fc" id="L48">            issues.add(new ValidationIssue(</span>
+<span class="fc bfc" id="L54" title="All 4 branches covered.">        if (request == null || request.getCourseIds().isEmpty()) {</span>
+<span class="fc" id="L55">            final List&lt;ValidationIssue&gt; issues = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L56">            issues.add(new ValidationIssue(</span>
                     &quot;EMPTY_SCHEDULE&quot;, null, null,
                     &quot;Proposed course list cannot be empty.&quot;
             ));
-<span class="fc" id="L52">            return new ScheduleValidationResult(false, 0, issues);</span>
+<span class="fc" id="L60">            return new ScheduleValidationResult(false, 0, issues);</span>
         }
 
-<span class="fc" id="L55">        final List&lt;ValidationIssue&gt; issues = new ArrayList&lt;&gt;();</span>
-<span class="fc" id="L56">        final List&lt;Course&gt; resolvedCourses = new ArrayList&lt;&gt;();</span>
-<span class="fc" id="L57">        final Set&lt;String&gt; seenIds = new HashSet&lt;&gt;();</span>
-<span class="fc" id="L58">        int totalCredits = 0;</span>
+<span class="fc" id="L63">        final List&lt;ValidationIssue&gt; issues = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L64">        final List&lt;Course&gt; resolvedCourses = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L65">        final Set&lt;String&gt; seenIds = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L66">        int totalCredits = 0;</span>
 
-<span class="fc" id="L60">        final Set&lt;String&gt; completedCourseIds = extractCompletedCourseIds(</span>
-<span class="fc" id="L61">                request.getCompletedCourses(), request.getCurrentEnrollment());</span>
+<span class="fc" id="L68">        final Set&lt;String&gt; completedCourseIds = extractCompletedCourseIds(</span>
+<span class="fc" id="L69">                request.getCompletedCourses(), request.getCurrentEnrollment());</span>
 
-<span class="fc bfc" id="L63" title="All 2 branches covered.">        for (final String courseId : request.getCourseIds()) {</span>
-<span class="pc bpc" id="L64" title="2 of 4 branches missed.">            if (courseId == null || courseId.isBlank()) {</span>
-<span class="nc" id="L65">                continue;</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">        for (final String courseId : request.getCourseIds()) {</span>
+<span class="fc bfc" id="L72" title="All 4 branches covered.">            if (courseId == null || courseId.isBlank()) {</span>
+<span class="fc" id="L73">                continue;</span>
             }
-<span class="fc" id="L67">            final String normId = courseId.trim().toUpperCase();</span>
+<span class="fc" id="L75">            final String normId = courseId.trim().toUpperCase(Locale.ROOT);</span>
 
             // Duplicate within proposed plan check
-<span class="fc bfc" id="L70" title="All 2 branches covered.">            if (!seenIds.add(normId)) {</span>
-<span class="fc" id="L71">                issues.add(new ValidationIssue(</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            if (!seenIds.add(normId)) {</span>
+<span class="fc" id="L79">                issues.add(new ValidationIssue(</span>
                         &quot;DUPLICATE_COURSE&quot;, normId, null,
                         &quot;Course &quot; + normId + &quot; is duplicated in proposed plan.&quot;
                 ));
-<span class="fc" id="L75">                continue;</span>
+<span class="fc" id="L83">                continue;</span>
             }
 
             // Already completed check
-<span class="pc bpc" id="L79" title="1 of 2 branches missed.">            if (completedCourseIds.contains(normId)) {</span>
-<span class="nc" id="L80">                issues.add(new ValidationIssue(</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">            if (completedCourseIds.contains(normId)) {</span>
+<span class="fc" id="L88">                issues.add(new ValidationIssue(</span>
                         &quot;ALREADY_COMPLETED&quot;, normId, null,
                         &quot;Course &quot; + normId + &quot; is already completed/enrolled.&quot;
                 ));
             }
 
             // Lookup course
-<span class="fc" id="L87">            final Optional&lt;Course&gt; optCourse =</span>
-<span class="fc" id="L88">                    courseRepository.findCourseById(normId);</span>
-<span class="fc bfc" id="L89" title="All 2 branches covered.">            if (optCourse.isEmpty()) {</span>
-<span class="fc" id="L90">                issues.add(new ValidationIssue(</span>
+<span class="fc" id="L95">            final Optional&lt;Course&gt; optCourse =</span>
+<span class="fc" id="L96">                    courseRepository.findCourseById(normId);</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">            if (optCourse.isEmpty()) {</span>
+<span class="fc" id="L98">                issues.add(new ValidationIssue(</span>
                         &quot;UNKNOWN_COURSE&quot;, normId, null,
                         &quot;Course &quot; + normId + &quot; does not exist in catalog.&quot;
                 ));
-<span class="fc" id="L94">                continue;</span>
+<span class="fc" id="L102">                continue;</span>
             }
 
-<span class="fc" id="L97">            final Course course = optCourse.get();</span>
-<span class="fc" id="L98">            resolvedCourses.add(course);</span>
-<span class="fc" id="L99">            totalCredits += course.getCredits();</span>
+<span class="fc" id="L105">            final Course course = optCourse.get();</span>
+<span class="fc" id="L106">            resolvedCourses.add(course);</span>
+<span class="fc" id="L107">            totalCredits += course.getCredits();</span>
 
             // Term availability check
-<span class="fc" id="L102">            checkTermAvailability(course, request.getTargetTerm(), issues);</span>
+<span class="fc" id="L110">            checkTermAvailability(course, request.getTargetTerm(), issues);</span>
 
             // Prerequisite check
-<span class="fc" id="L105">            checkPrerequisites(course, completedCourseIds, issues);</span>
-<span class="fc" id="L106">        }</span>
+<span class="fc" id="L113">            checkPrerequisites(course, completedCourseIds, issues);</span>
+<span class="fc" id="L114">        }</span>
 
         // Credit limit check
-<span class="fc bfc" id="L109" title="All 2 branches covered.">        if (totalCredits &gt; MAX_CREDITS_PER_SEMESTER) {</span>
-<span class="fc" id="L110">            issues.add(new ValidationIssue(</span>
+        // TODO Check for minimum credit (full time/part time)
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        if (totalCredits &gt; MAX_CREDITS_PER_SEMESTER) {</span>
+<span class="fc" id="L119">            issues.add(new ValidationIssue(</span>
                     &quot;CREDIT_LIMIT_EXCEEDED&quot;, null, null,
                     &quot;Total credits (&quot; + totalCredits + &quot;) exceeds max limit (&quot;
                             + MAX_CREDITS_PER_SEMESTER + &quot;).&quot;
@@ -115,32 +124,53 @@ public final class PlanValidationService {
         }
 
         // Time conflict check
-<span class="fc" id="L118">        checkScheduleTimeConflicts(resolvedCourses, issues);</span>
+<span class="fc" id="L127">        checkScheduleTimeConflicts(resolvedCourses, issues);</span>
 
-<span class="fc" id="L120">        final boolean isValid = issues.isEmpty();</span>
-<span class="fc" id="L121">        return new ScheduleValidationResult(isValid, totalCredits, issues);</span>
+<span class="fc" id="L129">        final boolean isValid = issues.isEmpty();</span>
+<span class="fc" id="L130">        return new ScheduleValidationResult(isValid, totalCredits, issues);</span>
     }
 
     private Set&lt;String&gt; extractCompletedCourseIds(
             final List&lt;CompletedCourse&gt; completed,
             final List&lt;String&gt; current
     ) {
-<span class="fc" id="L128">        final Set&lt;String&gt; set = new HashSet&lt;&gt;();</span>
-<span class="pc bpc" id="L129" title="1 of 2 branches missed.">        if (completed != null) {</span>
-<span class="fc bfc" id="L130" title="All 2 branches covered.">            for (final CompletedCourse cc : completed) {</span>
-<span class="pc bpc" id="L131" title="1 of 2 branches missed.">                if (cc.getCourseId() != null) {</span>
-<span class="fc" id="L132">                    set.add(cc.getCourseId().trim().toUpperCase());</span>
+<span class="fc" id="L137">        final Set&lt;String&gt; set = new HashSet&lt;&gt;();</span>
+<span class="pc bpc" id="L138" title="1 of 2 branches missed.">        if (completed != null) {</span>
+<span class="fc bfc" id="L139" title="All 2 branches covered.">            for (final CompletedCourse cc : completed) {</span>
+<span class="pc bpc" id="L140" title="2 of 4 branches missed.">                if (cc != null &amp;&amp; cc.getCourseId() != null</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">                        &amp;&amp; isPassingCompletedGrade(cc.getGrade())) {</span>
+<span class="fc" id="L142">                    set.add(cc.getCourseId().trim().toUpperCase(Locale.ROOT));</span>
                 }
-<span class="fc" id="L134">            }</span>
+<span class="fc" id="L144">            }</span>
         }
-<span class="pc bpc" id="L136" title="1 of 2 branches missed.">        if (current != null) {</span>
-<span class="pc bpc" id="L137" title="1 of 2 branches missed.">            for (final String cur : current) {</span>
-<span class="nc bnc" id="L138" title="All 2 branches missed.">                if (cur != null) {</span>
-<span class="nc" id="L139">                    set.add(cur.trim().toUpperCase());</span>
+<span class="pc bpc" id="L146" title="1 of 2 branches missed.">        if (current != null) {</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">            for (final String cur : current) {</span>
+<span class="pc bpc" id="L148" title="1 of 2 branches missed.">                if (cur != null) {</span>
+<span class="fc" id="L149">                    set.add(cur.trim().toUpperCase(Locale.ROOT));</span>
                 }
-<span class="nc" id="L141">            }</span>
+<span class="fc" id="L151">            }</span>
         }
-<span class="fc" id="L143">        return set;</span>
+<span class="fc" id="L153">        return set;</span>
+    }
+
+    /**
+     * Returns whether a transcript grade counts as passed for prerequisites.
+     *
+     * @param grade recorded transcript grade
+     * @return true if passing, false if missing, failed, or withdrawn
+     */
+    private boolean isPassingCompletedGrade(final String grade) {
+<span class="pc bpc" id="L163" title="2 of 4 branches missed.">        if (grade == null || grade.isBlank()) {</span>
+<span class="nc" id="L164">            return false;</span>
+        }
+<span class="fc" id="L166">        final String norm = grade.trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L167" title="All 2 branches covered.">        return !norm.startsWith(&quot;F&quot;)</span>
+<span class="pc bpc" id="L168" title="1 of 2 branches missed.">                &amp;&amp; !norm.equals(&quot;W&quot;)</span>
+<span class="pc bpc" id="L169" title="1 of 2 branches missed.">                &amp;&amp; !norm.equals(&quot;WU&quot;)</span>
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">                &amp;&amp; !norm.equals(&quot;UW&quot;)</span>
+<span class="pc bpc" id="L171" title="1 of 2 branches missed.">                &amp;&amp; !norm.equals(&quot;INC&quot;)</span>
+<span class="pc bpc" id="L172" title="1 of 2 branches missed.">                &amp;&amp; !norm.equals(&quot;NP&quot;)</span>
+<span class="pc bpc" id="L173" title="1 of 2 branches missed.">                &amp;&amp; !norm.equals(&quot;U&quot;);</span>
     }
 
     private void checkTermAvailability(
@@ -148,42 +178,44 @@ public final class PlanValidationService {
             final String targetTerm,
             final List&lt;ValidationIssue&gt; issues
     ) {
-<span class="pc bpc" id="L151" title="2 of 4 branches missed.">        if (targetTerm == null || targetTerm.isBlank()) {</span>
-<span class="nc" id="L152">            return;</span>
+<span class="pc bpc" id="L181" title="1 of 4 branches missed.">        if (targetTerm == null || targetTerm.isBlank()) {</span>
+<span class="fc" id="L182">            return;</span>
         }
-<span class="fc" id="L154">        final String upperTerm = targetTerm.toUpperCase();</span>
-<span class="fc" id="L155">        boolean offered = false;</span>
-<span class="fc bfc" id="L156" title="All 2 branches covered.">        for (final String sem : course.getSemestersOffered()) {</span>
-<span class="fc bfc" id="L157" title="All 2 branches covered.">            if (upperTerm.contains(sem.toUpperCase())) {</span>
-<span class="fc" id="L158">                offered = true;</span>
-<span class="fc" id="L159">                break;</span>
+<span class="fc" id="L184">        final String upperTerm = targetTerm.toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L185">        boolean offered = false;</span>
+        // TODO determine whether to check the year as well
+        // Should we allow planning of past semesters?
+<span class="fc bfc" id="L188" title="All 2 branches covered.">        for (final String sem : course.getSemestersOffered()) {</span>
+<span class="fc bfc" id="L189" title="All 2 branches covered.">            if (upperTerm.contains(sem.toUpperCase(Locale.ROOT))) {</span>
+<span class="fc" id="L190">                offered = true;</span>
+<span class="fc" id="L191">                break;</span>
             }
-<span class="fc" id="L161">        }</span>
-<span class="fc bfc" id="L162" title="All 2 branches covered.">        if (!offered) {</span>
-<span class="fc" id="L163">            issues.add(new ValidationIssue(</span>
-<span class="fc" id="L164">                    &quot;TERM_UNAVAILABLE&quot;, course.getCourseId(), null,</span>
-<span class="fc" id="L165">                    &quot;Course &quot; + course.getCourseId()</span>
+<span class="fc" id="L193">        }</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">        if (!offered) {</span>
+<span class="fc" id="L195">            issues.add(new ValidationIssue(</span>
+<span class="fc" id="L196">                    &quot;TERM_UNAVAILABLE&quot;, course.getCourseId(), null,</span>
+<span class="fc" id="L197">                    &quot;Course &quot; + course.getCourseId()</span>
                             + &quot; is not offered in term &quot; + targetTerm + &quot;.&quot;
             ));
         }
-<span class="fc" id="L169">    }</span>
+<span class="fc" id="L201">    }</span>
 
     private void checkPrerequisites(
             final Course course,
             final Set&lt;String&gt; completedIds,
             final List&lt;ValidationIssue&gt; issues
     ) {
-<span class="fc bfc" id="L176" title="All 2 branches covered.">        for (final String prereq : course.getPrerequisites()) {</span>
-<span class="fc" id="L177">            final String normPrereq = prereq.trim().toUpperCase();</span>
-<span class="fc bfc" id="L178" title="All 2 branches covered.">            if (!completedIds.contains(normPrereq)) {</span>
-<span class="fc" id="L179">                issues.add(new ValidationIssue(</span>
-<span class="fc" id="L180">                        &quot;UNMET_PREREQUISITE&quot;, course.getCourseId(), normPrereq,</span>
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        for (final String prereq : course.getPrerequisites()) {</span>
+<span class="fc" id="L209">            final String normPrereq = prereq.trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L210" title="All 2 branches covered.">            if (!completedIds.contains(normPrereq)) {</span>
+<span class="fc" id="L211">                issues.add(new ValidationIssue(</span>
+<span class="fc" id="L212">                        &quot;UNMET_PREREQUISITE&quot;, course.getCourseId(), normPrereq,</span>
                         &quot;Prerequisite &quot; + normPrereq + &quot; not met for &quot;
-<span class="fc" id="L182">                                + course.getCourseId() + &quot;.&quot;</span>
+<span class="fc" id="L214">                                + course.getCourseId() + &quot;.&quot;</span>
                 ));
             }
-<span class="fc" id="L185">        }</span>
-<span class="fc" id="L186">    }</span>
+<span class="fc" id="L217">        }</span>
+<span class="fc" id="L218">    }</span>
 
     // -------------------------------------------------------------------------
     // [AI-Assisted: Claude 5 Sonnet] Pairwise schedule collision check
@@ -192,30 +224,82 @@ public final class PlanValidationService {
             final List&lt;Course&gt; courses,
             final List&lt;ValidationIssue&gt; issues
     ) {
-<span class="fc bfc" id="L195" title="All 2 branches covered.">        for (int i = 0; i &lt; courses.size(); i++) {</span>
-<span class="fc bfc" id="L196" title="All 2 branches covered.">            for (int j = i + 1; j &lt; courses.size(); j++) {</span>
-<span class="fc" id="L197">                final Course c1 = courses.get(i);</span>
-<span class="fc" id="L198">                final Course c2 = courses.get(j);</span>
-<span class="pc bpc" id="L199" title="1 of 2 branches missed.">                if (hasTimeConflict(c1, c2)) {</span>
-<span class="fc" id="L200">                    issues.add(new ValidationIssue(</span>
-<span class="fc" id="L201">                            &quot;TIME_CONFLICT&quot;, c1.getCourseId(), c2.getCourseId(),</span>
-<span class="fc" id="L202">                            &quot;Schedule conflict between &quot; + c1.getCourseId()</span>
-<span class="fc" id="L203">                                    + &quot; and &quot; + c2.getCourseId() + &quot;.&quot;</span>
+<span class="fc bfc" id="L227" title="All 2 branches covered.">        for (int i = 0; i &lt; courses.size(); i++) {</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">            for (int j = i + 1; j &lt; courses.size(); j++) {</span>
+<span class="fc" id="L229">                final Course c1 = courses.get(i);</span>
+<span class="fc" id="L230">                final Course c2 = courses.get(j);</span>
+<span class="fc bfc" id="L231" title="All 2 branches covered.">                if (hasTimeConflict(c1, c2)) {</span>
+<span class="fc" id="L232">                    issues.add(new ValidationIssue(</span>
+<span class="fc" id="L233">                            &quot;TIME_CONFLICT&quot;, c1.getCourseId(), c2.getCourseId(),</span>
+<span class="fc" id="L234">                            &quot;Schedule conflict between &quot; + c1.getCourseId()</span>
+<span class="fc" id="L235">                                    + &quot; and &quot; + c2.getCourseId() + &quot;.&quot;</span>
                     ));
                 }
             }
         }
-<span class="fc" id="L208">    }</span>
+<span class="fc" id="L240">    }</span>
 
     private boolean hasTimeConflict(final Course c1, final Course c2) {
-<span class="pc bpc" id="L211" title="1 of 2 branches missed.">        for (final String t1 : c1.getMeetingTimes()) {</span>
-<span class="pc bpc" id="L212" title="1 of 2 branches missed.">            for (final String t2 : c2.getMeetingTimes()) {</span>
-<span class="pc bpc" id="L213" title="2 of 4 branches missed.">                if (t1 != null &amp;&amp; t1.equalsIgnoreCase(t2)) {</span>
-<span class="fc" id="L214">                    return true;</span>
+<span class="fc bfc" id="L243" title="All 2 branches covered.">        for (final String t1 : c1.getMeetingTimes()) {</span>
+<span class="fc bfc" id="L244" title="All 2 branches covered.">            for (final String t2 : c2.getMeetingTimes()) {</span>
+<span class="pc bpc" id="L245" title="2 of 4 branches missed.">                if (t1 == null || t2 == null) {</span>
+<span class="nc" id="L246">                    continue;</span>
                 }
-<span class="nc" id="L216">            }</span>
-<span class="nc" id="L217">        }</span>
-<span class="nc" id="L218">        return false;</span>
+<span class="fc" id="L248">                final String trimmed1 = t1.trim();</span>
+<span class="fc" id="L249">                final String trimmed2 = t2.trim();</span>
+<span class="pc bpc" id="L250" title="2 of 4 branches missed.">                if (trimmed1.isEmpty() || trimmed2.isEmpty()) {</span>
+<span class="nc" id="L251">                    continue;</span>
+                }
+<span class="fc bfc" id="L253" title="All 2 branches covered.">                if (trimmed1.equalsIgnoreCase(trimmed2)) {</span>
+<span class="fc" id="L254">                    return true;</span>
+                }
+<span class="fc" id="L256">                final String[] first = trimmed1.split(&quot;\\s+&quot;, 2);</span>
+<span class="fc" id="L257">                final String[] second = trimmed2.split(&quot;\\s+&quot;, 2);</span>
+<span class="pc bpc" id="L258" title="2 of 4 branches missed.">                if (first.length &lt; 2 || second.length &lt; 2) {</span>
+<span class="nc" id="L259">                    continue;</span>
+                }
+<span class="fc" id="L261">                final String days1 = first[0].toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L262">                final String days2 = second[0].toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L263">                boolean sameDay = false;</span>
+<span class="fc bfc" id="L264" title="All 2 branches covered.">                for (int i = 0; i &lt; days1.length(); i++) {</span>
+<span class="fc bfc" id="L265" title="All 2 branches covered.">                    if (days2.indexOf(days1.charAt(i)) &gt;= 0) {</span>
+<span class="fc" id="L266">                        sameDay = true;</span>
+<span class="fc" id="L267">                        break;</span>
+                    }
+                }
+<span class="fc bfc" id="L270" title="All 2 branches covered.">                if (!sameDay) {</span>
+<span class="fc" id="L271">                    continue;</span>
+                }
+<span class="fc" id="L273">                final String[] firstTimes = first[1].split(&quot;-&quot;, 2);</span>
+<span class="fc" id="L274">                final String[] secondTimes = second[1].split(&quot;-&quot;, 2);</span>
+<span class="pc bpc" id="L275" title="2 of 4 branches missed.">                if (firstTimes.length &lt; 2 || secondTimes.length &lt; 2) {</span>
+<span class="nc" id="L276">                    continue;</span>
+                }
+                try {
+<span class="fc" id="L279">                    final LocalTime firstStart = LocalTime.parse(</span>
+<span class="fc" id="L280">                            firstTimes[0].trim(), TIME_FORMATTER);</span>
+<span class="fc" id="L281">                    final LocalTime firstEnd = LocalTime.parse(</span>
+<span class="fc" id="L282">                            firstTimes[1].trim(), TIME_FORMATTER);</span>
+<span class="fc" id="L283">                    final LocalTime secondStart = LocalTime.parse(</span>
+<span class="fc" id="L284">                            secondTimes[0].trim(), TIME_FORMATTER);</span>
+<span class="fc" id="L285">                    final LocalTime secondEnd = LocalTime.parse(</span>
+<span class="fc" id="L286">                            secondTimes[1].trim(), TIME_FORMATTER);</span>
+<span class="fc bfc" id="L287" title="All 2 branches covered.">                    if (!firstStart.isBefore(firstEnd)</span>
+<span class="pc bpc" id="L288" title="1 of 2 branches missed.">                            || !secondStart.isBefore(secondEnd)) {</span>
+<span class="fc" id="L289">                        continue;</span>
+                    }
+<span class="fc bfc" id="L291" title="All 2 branches covered.">                    if (firstStart.isBefore(secondEnd)</span>
+<span class="fc bfc" id="L292" title="All 2 branches covered.">                            &amp;&amp; secondStart.isBefore(firstEnd)) {</span>
+<span class="fc" id="L293">                        return true;</span>
+                    }
+<span class="fc" id="L295">                } catch (final DateTimeParseException e) {</span>
+<span class="fc" id="L296">                    continue;</span>
+<span class="fc" id="L297">                }</span>
+<span class="fc" id="L298">            }</span>
+<span class="fc" id="L299">        }</span>
+<span class="fc" id="L300">        return false;</span>
     }
 }
+
+// TODO MUTUALLY_EXCLUSIVE (Courses that can't be taken together)
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

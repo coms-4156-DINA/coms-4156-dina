@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -63,7 +64,8 @@ public final class DegreeAuditService {
             if (completed.getCourseId() == null) {
                 continue;
             }
-            final String normId = completed.getCourseId().trim().toUpperCase();
+            final String normId =
+                    completed.getCourseId().trim().toUpperCase(Locale.ROOT);
 
             // we keep the latest passing grade of a course
             if (meetsMinimumGrade(
@@ -85,7 +87,7 @@ public final class DegreeAuditService {
         final Set<String> inProgressIds = new HashSet<>();
         for (final String inProgress : request.getInProgressCourses()) {
             if (inProgress != null) {
-                inProgressIds.add(inProgress.trim().toUpperCase());
+                inProgressIds.add(inProgress.trim().toUpperCase(Locale.ROOT));
             }
         }
 
@@ -94,7 +96,7 @@ public final class DegreeAuditService {
         final List<String> coursesNeeded = new ArrayList<>();
 
         for (final String reqCourseId : program.getRequiredCourseIds()) {
-            final String normReq = reqCourseId.trim().toUpperCase();
+            final String normReq = reqCourseId.trim().toUpperCase(Locale.ROOT);
             if (completedIds.contains(normReq)) {
                 completedReqs.add(normReq);
             } else if (inProgressIds.contains(normReq)) {
@@ -107,7 +109,8 @@ public final class DegreeAuditService {
 
         final List<String> remainingElectives = new ArrayList<>();
         for (final String electiveId : program.getElectiveCourseIds()) {
-            final String normElective = electiveId.trim().toUpperCase();
+            final String normElective =
+                    electiveId.trim().toUpperCase(Locale.ROOT);
             if (completedIds.contains(normElective)) {
                 completedReqs.add("ELECTIVE: " + normElective);
             } else {
@@ -148,7 +151,7 @@ public final class DegreeAuditService {
         if (letterGrade == null) {
             return null;
         }
-        return switch (letterGrade.trim().toUpperCase()) {
+        return switch (letterGrade.trim().toUpperCase(Locale.ROOT)) {
             case "A+", "A" -> 4.0;
             case "A-" -> 3.7;
             case "B+" -> 3.3;
@@ -173,7 +176,7 @@ public final class DegreeAuditService {
         if (grade == null || grade.isBlank()) {
             return false;
         }
-        final String g = grade.trim().toUpperCase();
+        final String g = grade.trim().toUpperCase(Locale.ROOT);
         if (g.startsWith("F") || g.equals("W") || g.equals("INC")) {
             return false;
         }

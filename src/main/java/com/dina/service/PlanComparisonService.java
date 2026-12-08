@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 
@@ -75,8 +76,8 @@ public final class PlanComparisonService {
      * @return true if the criterion can be used for ranking
      */
     public static boolean isSupportedCriterion(final String criterion) {
-        return criterion != null
-                && RANKINGS.containsKey(criterion.trim().toUpperCase());
+        return criterion != null && RANKINGS.containsKey(
+                criterion.trim().toUpperCase(Locale.ROOT));
     }
 
     /**
@@ -101,7 +102,7 @@ public final class PlanComparisonService {
 
         final List<String> criteria = new ArrayList<>();
         for (final String criterion : request.getCriteria()) {
-            criteria.add(criterion.trim().toUpperCase());
+            criteria.add(criterion.trim().toUpperCase(Locale.ROOT));
         }
         if (criteria.isEmpty()) {
             criteria.addAll(RANKINGS.keySet());

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import com.dina.model.CompletedCourse;
+import com.dina.model.Course;
 import com.dina.model.DegreeAuditRequest;
 import com.dina.model.DegreeAuditResult;
 import com.dina.model.DegreeProgram;
@@ -183,7 +184,7 @@ public final class DegreeAuditServiceTest {
 
     /**
      * Tests a non-letter pass grade does not satisfy a real program
-     * minimum, since it can't be numerically verified against one.
+     * minimum, since it cannot be numerically verified against one.
      */
     @Test
     public void testAuditNonLetterGradeFailsWithMinimum() {
@@ -436,5 +437,39 @@ public final class DegreeAuditServiceTest {
 
         assertTrue(result.isDegreeCompleted());
         assertEquals(3, result.getCreditsEarned());
+    }
+
+    /**
+     * Tests null request, null programId, and non-positive transcript credit
+     * fallback lookup against the course catalog.
+     */
+    @Test
+    public void testAuditNullValidationAndCatalogCreditFallback() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.auditDegreeProgress(null));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.auditDegreeProgress(
+                        new DegreeAuditRequest(null, null, null, null)));
+
+        final DegreeProgram prog = new DegreeProgram(
+                "CS_FALLBACK", "Fallback Program", 2026, 4,
+                Collections.singletonList("COMSW3157"),
+                Collections.emptyList(), "C-");
+        when(courseRepository.findProgramById("CS_FALLBACK", null))
+                .thenReturn(Optional.of(prog));
+        when(courseRepository.findCourseById("COMSW3157"))
+                .thenReturn(Optional.of(new Course(
+                        "COMSW3157", "COMS", 3157, "AP", 4,
+                        Collections.emptyList())));
+
+        final DegreeAuditRequest req = new DegreeAuditRequest(
+                "CS_FALLBACK", null,
+                Collections.singletonList(
+                        new CompletedCourse("COMSW3157", "FALL2025", "A", 0)),
+                Collections.emptyList());
+
+        final DegreeAuditResult result = service.auditDegreeProgress(req);
+        assertTrue(result.isDegreeCompleted());
+        assertEquals(4, result.getCreditsEarned());
     }
 }

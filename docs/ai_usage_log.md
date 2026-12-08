@@ -20,7 +20,7 @@ Per course guidelines and research data collection instructions, team DINA emplo
 
 | Tool / Model | Version / Provider | Acquisition Source | Primary Responsibilities |
 | :--- | :--- | :--- | :--- |
-| **Claude 5 Sonnet** | Anthropic | Personal student subscription via Cursor IDE & Claude Code CLI | Scaffolding build configurations, domain models, service validation algorithms, unit test suites, and Operation 4 (`POST /plans/generate`) boilerplate/helper blocks (fluent builders, defensive-copy setters, grade-to-points mapping, test fixtures, Postman assertions) |
+| **Claude 5 Sonnet** | Anthropic | Personal student subscription via Cursor IDE & Claude Code CLI | Scaffolding build configurations, domain models, service validation algorithms, unit test suites, Operation 4 (`POST /plans/generate`) boilerplate/helper blocks (fluent builders, defensive-copy setters, grade-to-points mapping, test fixtures, Postman assertions), and the Iteration 2 (T4) integration and deployment work: PostgreSQL persistence (`PostgresCourseRepository`, `PostgresClientTrackingRepository`, Flyway `V3`), SpotBugs `MAX`/`LOW` fixes, Ops 1–6 class/internal/external integration tests, standalone Python CLI client & E2E tests, CI workflow, Dockerfile, Cloud Run deployment scripts, and docs |
 | **Claude Opus 5.5** | Anthropic | Claude Code CLI | Operation 1 (`GET /courses`) controller and service test cases; Operation 5 (`POST /plans/compare`) service, controller, and model test cases, Postman requests, equivalence partitions, and README section; Operation 6 (`GET /programs/{programId}/requirements`) implementation, tests, Postman requests, and README section |
 | **GitHub Copilot** | GitHub / OpenAI | GitHub Student Developer Pack | In-line auto-completion, repetitive boilerplate getters/setters, and test fixture definitions |
 
@@ -39,10 +39,11 @@ To assist the SEAS Dean's Office and course staff in estimating student token re
 | **Postman API Suite & Docs** | `DINA_API_Tests.postman_collection.json`, API Docs | 11,000 | 9,000 | 20,000 |
 | **Operation 4: Generate Valid Semester Plan** | `PlanGenerationRequest`, `PlanGenerationResult`, `PlanGenerationService`, `PlanController`, unit/integration/Postman tests, docs | 26,800 | 17,400 | 44,200 |
 | **Operation 5: Compare Alternative Plans (test cases)** | `PlanComparisonServiceTest`, `PlanControllerTest` (compare), `ModelTest` (plan comparison) | ~16,000 | ~6,000 | ~22,000 |
-| **Operation 6: Retrieve Degree Requirements** | `ProgramController`, `DegreeProgramService`, `DegreeRequirements` models, tests, Postman, README | ~170,000 | ~75,000 | ~245,000 |
-| **Total Token Consumption** | | **~146,500** | **~84,700** | **~231,200** |
+| **Operation 6: Retrieve Degree Requirements** | `ProgramController`, `DegreeProgramService`, `DegreeRequirements` models, boundary tests, Postman, docs *(includes multi-turn CLI context reads)* | ~170,000 | ~75,000 | ~245,000 |
+| **Iteration 2 Integration & Deployment (Persistence, Client, Tests, Static Analysis, Cloud/CI)** | `Postgres*`, `ClientWorkspaceController`, `ClientInstanceInterceptor`, `client/`, E2E/Integration/Postman `22–28`, `build.gradle`, CI, GCP | ~85,000 | ~42,000 | ~127,000 |
+| **Total Token Consumption** | | **~401,500** | **~201,700** | **~603,200** |
 
-_Operation 6 token counts are still to be recorded and are not included in the total above._
+_Operation 5 & 6 teammate token counts reflect teammate-reported estimates where exact tool telemetry was not exported; scaffolding through Iteration 2 reflects session totals._
 
 ---
 
@@ -205,7 +206,38 @@ prompts, in order:
 Human decisions made during the session: review the implementation for bugs
 before writing tests; agree on the test scenarios before implementing them;
 record the Operation 5 token counts as estimates, not metered values; number
-the Postman requests (16–20) and README section (§3.7).
+the Postman requests (`16–21`) and README section (§3.7).
+
+### Prompt Category 9: Iteration 2 Integration & Deployment (Persistence, Multi-Instance Client, Static Analysis & Cloud/CI)
+Dwarakesh Baraneetharan came up with the approach and organized the work: he
+designed the PostgreSQL/Flyway persistence architecture and the
+multi-instance client identification policy (`X-Client-Instance-Id` +
+`X-Forwarded-For`), specified the SpotBugs escalation, the CI Postgres
+pipeline, and the Cloud Run + Cloud SQL deployment (using GCP credits), and
+directed testing and documentation. Claude 5 Sonnet (Claude Code CLI)
+generated the implementation blocks on request. The prompts, in order:
+```text
+1. Rebase and fix PR #19 Op 2 validation edge cases (failed prerequisites and
+   single-token TBA / case-insensitive / reversed-range time conflicts).
+2. Capture SpotBugs MAX/LOW baseline findings, remediate DM_CONVERT_CASE with
+   Locale.ROOT, enforce ignoreFailures = false, and store before/after reports.
+3. Implement PostgresCourseRepository, PostgresClientTrackingRepository, Flyway V3,
+   and ClientWorkspaceController supporting simultaneous client instances via
+   X-Client-Instance-Id.
+4. Build standalone stdlib Python CLI client/dina_client.py, client/e2e_client_test.py,
+   ServiceClassAndInternalIntegrationTest, PostgresExternalIntegrationTest, and
+   Ops 1-6 docs/equivalence_partitions.md.
+5. Deploy to Cloud Run + Cloud SQL PostgreSQL (us-east1) with zero secrets in repo
+   and verify live Newman + E2E against the public cloud URL.
+```
+Human decisions made during the session: design the persistence wiring and
+the multi-instance identification policy by hand, keeping the in-memory
+repositories as the offline fallback; restrict Sonnet to scoped
+implementation blocks (JDBC mappers, immutable DTOs, test cases, client
+harness, CI/deploy definitions) and review every block before accepting it;
+keep all GCP credentials out of the repository; verify with Gradle `check` +
+`jacocoTestReport`, live Newman, and the concurrent E2E harness against the
+public Cloud Run URL before opening the PR.
 
 ---
 
@@ -239,10 +271,10 @@ Specific AI-assisted code blocks and helper methods are tagged directly in the s
 | **`PlanValidationServiceTest.java`**| Unit test suite design, prerequisite and duplicate edge cases | Schedule collision & credit limit test fixtures (`testScheduleCollision`) |
 | **`Postman Collection`** | API request specifications, test scenarios, parameter definitions | Automated JavaScript test assertions (`pm.test`) |
 | **Operation 5 (overall)** | Design and implementation: `PlanComparisonService`, the `/plans/compare` endpoint, and its models; asked for a bug review before testing, chose which test scenarios to implement, and limited the README change to the Operation 5 section | `[AI-Assisted: Claude Opus 5.5]` potential-bug review of the implementation, and the tests and documentation listed below |
-| **`PlanComparisonServiceTest.java`** | Test scenario selection and review | `[AI-Assisted: Claude Opus 5.5]` default-criteria comparison with semester carry-forward and term-tagged issues (`testComparePlansDefaultCriteria`), requested-criteria normalization and tie-breakers (`testComparePlansRequestedCriteria`), and criterion name checking (`testIsSupportedCriterion`) |
+| **`PlanComparisonServiceTest.java`** | Test scenario selection and review | `[AI-Assisted: Claude Opus 5.5]` `testComparePlansDefaultCriteria`, `testComparePlansRequestedCriteria`, `testComparePlansEmptyCriteriaAndEmptyPlan`, `testComparePlansFullTie`, `testComparePlansThreePlans`, `testIsSupportedCriterion` |
 | **`PlanControllerTest.java` (Op 5)** | Test scenario selection and review | `[AI-Assisted: Claude Opus 5.5]` `POST /plans/compare` success (`testComparePost`), 400 on malformed requests (`testComparePostBadRequest`), and 404 on unknown program (`testComparePostUnknownProgram`) |
 | **`ModelTest.java` (Op 5)** | Test scenario selection and review | `[AI-Assisted: Claude Opus 5.5]` null-collection handling for plan comparison models (`testPlanComparisonModelsHandleNulls`) |
-| **`Postman Collection` (Op 5) & `docs/equivalence_partitions.md`** | API verification and self-testing of `POST /plans/compare` | `[AI-Assisted: Claude Opus 5.5]` requests 16–20 (default criteria, requested criterion with default plan IDs, 400 for one plan, 400 for unsupported criterion, 404 for unknown program) and equivalence partition tables |
+| **`Postman Collection` (Op 5) & `docs/equivalence_partitions.md`** | API verification and self-testing of `POST /plans/compare` | `[AI-Assisted: Claude Opus 5.5]` requests 16–21 (default criteria, requested criterion with default plan IDs, 400 for one plan, 400 for unsupported criterion, 404 for unknown program / pre-earliest catalogYear) and Op 5 equivalence partition tables |
 | **`README.md` §3.7** | Operation 5 design; limited the change to the Operation 5 section | `[AI-Assisted: Claude Opus 5.5]` endpoint spec, criteria, status codes, sample request/response, field descriptions |
 | **Operation 6 (overall)** | Idea, specification, and organization of the work (Nicolas Tabet): defined inputs/processing/output, required a plan before coding, reviewed and approved it, chose the single derived elective category, scoped the README change, and ran the Postman suite | `[AI-Assisted: Claude Opus 5.5]` implementation of the files below |
 | **`ProgramController.java`** | Endpoint skeleton (`/programs/{programId}/requirements`) | `[AI-Assisted: Claude Opus 5.5]` 400 validation for blank `programId` / non-positive `catalogYear`, `DegreeRequirements` response type |
@@ -250,8 +282,8 @@ Specific AI-assisted code blocks and helper methods are tagged directly in the s
 | **`DegreeRequirements.java`, `RequirementCourse.java`, `ElectiveCategory.java`** | Response shape requested in the specification | `[AI-Assisted: Claude Opus 5.5]` entire classes |
 | **`AcademicDataStore.java` (Op 6)** | Requirement that the "applicable version" of the rules be returned | `[AI-Assisted: Claude Opus 5.5]` catalog-year version selection in `findProgramById` and the `CS_BS` 2025 seed |
 | **`DegreeProgramServiceTest.java`** | Test review | `[AI-Assisted: Claude Opus 5.5]` entire class |
-| **`ProgramControllerTest.java`** | Original found/not-found tests | `[AI-Assisted: Claude Opus 5.5]` sample fixture, extended response assertions, catalog-year and 400 tests |
-| **`AcademicDataStoreTest.java` (Op 6)** | Test review | `[AI-Assisted: Claude Opus 5.5]` `testFindProgramByIdCatalogYearSelection`, `testSaveProgramNewVersion` |
+| **`ProgramControllerTest.java`** | Original found/not-found tests | `[AI-Assisted: Claude Opus 5.5]` sample fixture, extended response assertions, catalog-year, `catalogYear=1` boundary, and 400 tests |
+| **`AcademicDataStoreTest.java` (Op 6)** | Test review | `[AI-Assisted: Claude Opus 5.5]` `testFindProgramByIdCatalogYearSelection`, `testSaveProgramNewVersion`, `testFindProgramByIdCatalogYearBoundaries` |
 | **`Postman Collection` (Op 6)** | Ran the suite with newman against the live service | `[AI-Assisted: Claude Opus 5.5]` requests 9–10, extended assertions in request 8, request 5 switched to `POST` |
 | **`README.md` §3.5** | Limited the change to the Operation 6 section | `[AI-Assisted: Claude Opus 5.5]` version selection rules, status codes, example response, field descriptions, bad-usage scenario 5 |
 | **Operation 4 (overall)** | Issue #12 ownership, multi-strategy planner architecture, API contract, core planning logic, equivalence-partition design, PR review & verification | `[AI-Assisted: Claude 5 Sonnet]` boilerplate & helper blocks listed below |
@@ -265,3 +297,7 @@ Specific AI-assisted code blocks and helper methods are tagged directly in the s
 | **`Postman Collection` (Op 4) & `docs/equivalence_partitions.md`** | Live API verification and partition mapping design | `[AI-Assisted: Claude 5 Sonnet]` requests 11-15 and partition mapping tables |
 | **`README.md` §3.6** | Operation 4 API documentation and Op 6->Op 4->Op 5 workflow | `[AI-Assisted: Claude 5 Sonnet]` endpoint spec, call-order & bad-usage scenario |
 | **`PlanController.java` (Op 2 cleanup)** | Removed dead `resolveRequest` helper | — |
+| **`PostgresPersistenceConfig`, `PostgresCourseRepository`, `PostgresClientTrackingRepository`, `V3__create_client_tracking_tables.sql`** | Schema extensions, `CourseRepository` Postgres contract, Cloud Run/Flyway wiring architecture | `[AI-Assisted: Claude 5 Sonnet]` parameterized SQL queries, JDBC mappers, programmatic transactions |
+| **`ClientInstanceInterceptor`, `ClientWorkspaceController`, Client Models, `InMemoryClientTrackingRepository`** | Multi-instance identification policy (`X-Client-Instance-Id` + `X-Forwarded-For`) & scoped plan endpoints | `[AI-Assisted: Claude 5 Sonnet]` interceptor, controller endpoints, immutable DTOs |
+| **`client/dina_client.py`, `client/e2e_client_test.py`, `Dockerfile`, `deploy/deploy-cloud-run.sh`, `.github/workflows/gradle-build.yml`** | Zero-coupling REST client requirements, concurrent multi-instance demo spec, GCP Cloud Run + Cloud SQL deployment | `[AI-Assisted: Claude 5 Sonnet]` Python CLI client, E2E test harness, container & CI workflow definitions |
+| **`ServiceClassAndInternalIntegrationTest`, `PostgresExternalIntegrationTest`, `ClientWorkspaceControllerTest`, `PostgresRepositoriesUnitTest`, `docs/equivalence_partitions.md`** | Class/internal/external integration test strategy & Ops 1–6 test reuse requirements | `[AI-Assisted: Claude 5 Sonnet]` JUnit 5 tests, partition tables, Postman requests `22–28` |

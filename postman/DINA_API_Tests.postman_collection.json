@@ -789,6 +789,298 @@
 					}
 				}
 			]
+		},
+		{
+			"name": "22. Validate Plan - Failed Course Rejected As Prereq (Op 2)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"courseIds\": [\"COMSW1004\", \"COMSW3134\"],\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2025\", \"grade\": \"F\", \"credits\": 3}\n    ],\n    \"targetTerm\": \"FALL2026\"\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/plans/validate",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"plans",
+						"validate"
+					]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 200 and invalid\", function () {",
+							"    pm.response.to.have.status(200);",
+							"    var json = pm.response.json();",
+							"    pm.expect(json.valid).to.be.false;",
+							"    var types = json.issues.map(function (i) { return i.type; });",
+							"    pm.expect(types).to.include(\"UNMET_PREREQUISITE\");",
+							"    pm.expect(types).to.not.include(\"ALREADY_COMPLETED\");",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "23. Degree Audit - Unknown Program (404) (Op 3)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"programId\": \"CIVIL_ENG\",\n    \"completedCourses\": []\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/degree-audit",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"degree-audit"
+					]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Status code is 404\", function () {",
+							"    pm.response.to.have.status(404);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "24. Multi-Client Persistence - Save Plan As Client A (201)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "X-Client-Instance-Id",
+						"value": "postman-alice"
+					},
+					{
+						"key": "X-Client-Name",
+						"value": "Alice-Postman"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"programId\": \"CS_MS\",\n    \"catalogYear\": 2026,\n    \"plan\": {\n        \"planId\": \"MY_DEGREE_PLAN\",\n        \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW4156\"]}\n        ]\n    }\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/plans/saved",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"plans",
+						"saved"
+					]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Created for postman-alice\", function () {",
+							"    pm.response.to.have.status(201);",
+							"    var json = pm.response.json();",
+							"    pm.expect(json.instanceId).to.eql(\"postman-alice\");",
+							"    pm.expect(json.programId).to.eql(\"CS_MS\");",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "25. Multi-Client Isolation - Save & Verify As Client B",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "X-Client-Instance-Id",
+						"value": "postman-bob"
+					},
+					{
+						"key": "X-Client-Name",
+						"value": "Bob-Postman"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"programId\": \"CS_BS\",\n    \"catalogYear\": 2026,\n    \"plan\": {\n        \"planId\": \"MY_DEGREE_PLAN\",\n        \"semesters\": [\n            {\"term\": \"SPRING2027\", \"courseIds\": [\"COMSW1004\"]}\n        ]\n    }\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/plans/saved",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"plans",
+						"saved"
+					]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Created isolated plan with same planId for postman-bob\", function () {",
+							"    pm.response.to.have.status(201);",
+							"    var json = pm.response.json();",
+							"    pm.expect(json.instanceId).to.eql(\"postman-bob\");",
+							"    pm.expect(json.programId).to.eql(\"CS_BS\");",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "26. Multi-Client Tracking - Verify Isolated List & Activity",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "X-Client-Instance-Id",
+						"value": "postman-bob"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/plans/saved",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"plans",
+						"saved"
+					]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Client B only retrieves Client B plans\", function () {",
+							"    pm.response.to.have.status(200);",
+							"    var list = pm.response.json();",
+							"    pm.expect(list.length).to.be.at.least(1);",
+							"    list.forEach(function (entry) {",
+							"        pm.expect(entry.instanceId).to.eql(\"postman-bob\");",
+							"    });",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "27. Multi-Client Tracking - Inspect Client A Activity",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/clients/postman-alice",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"clients",
+						"postman-alice"
+					]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Client A tracked separately\", function () {",
+							"    pm.response.to.have.status(200);",
+							"    var summary = pm.response.json();",
+							"    pm.expect(summary.instanceId).to.eql(\"postman-alice\");",
+							"    pm.expect(summary.clientName).to.eql(\"Alice-Postman\");",
+							"    pm.expect(summary.requestCount).to.be.at.least(1);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
+		},
+		{
+			"name": "28. Multi-Client Cleanup - Delete Client A Saved Plan (204)",
+			"request": {
+				"method": "DELETE",
+				"header": [
+					{
+						"key": "X-Client-Instance-Id",
+						"value": "postman-alice"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/plans/saved/MY_DEGREE_PLAN",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"plans",
+						"saved",
+						"MY_DEGREE_PLAN"
+					]
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"pm.test(\"Client A saved plan deleted cleanly\", function () {",
+							"    pm.response.to.have.status(204);",
+							"});"
+						],
+						"type": "text/javascript"
+					}
+				}
+			]
 		}
 	],
 	"variable": [

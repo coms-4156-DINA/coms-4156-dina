@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SavedPlanEntry.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.model</a> &gt; <span class="el_source">SavedPlanEntry.java</span></div><h1>SavedPlanEntry.java</h1><pre class="source lang-java linenums">package com.dina.model;
+
+/**
+ * Represents a candidate plan saved for a specific client instance.
+ */
+public final class SavedPlanEntry {
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] Persisted client saved-plan DTO
+    // -------------------------------------------------------------------------
+
+    /** Owning client instance identifier. */
+    private final String instanceId;
+
+    /** Unique plan identifier within the client instance. */
+    private final String planId;
+
+    /** Target degree program identifier. */
+    private final String programId;
+
+    /** Optional catalog year. */
+    private final Integer catalogYear;
+
+    /** Persisted candidate plan contents. */
+    private final CandidatePlan plan;
+
+    /** ISO-8601 timestamp when saved or last updated. */
+    private final String createdAt;
+
+    /**
+     * Constructs an immutable saved plan entry.
+     *
+     * @param instanceId owning client instance ID
+     * @param planId plan identifier
+     * @param programId degree program ID
+     * @param catalogYear optional catalog year
+     * @param plan candidate plan body
+     * @param createdAt ISO-8601 timestamp
+     */
+    public SavedPlanEntry(
+            final String instanceId,
+            final String planId,
+            final String programId,
+            final Integer catalogYear,
+            final CandidatePlan plan,
+            final String createdAt
+<span class="fc" id="L47">    ) {</span>
+<span class="fc" id="L48">        this.instanceId = instanceId;</span>
+<span class="fc" id="L49">        this.planId = planId;</span>
+<span class="fc" id="L50">        this.programId = programId;</span>
+<span class="fc" id="L51">        this.catalogYear = catalogYear;</span>
+<span class="fc" id="L52">        this.plan = SavedPlanRequest.copyPlan(plan);</span>
+<span class="fc" id="L53">        this.createdAt = createdAt;</span>
+<span class="fc" id="L54">    }</span>
+
+    /**
+     * Gets owning client instance ID.
+     *
+     * @return client instance ID
+     */
+    public String getInstanceId() {
+<span class="fc" id="L62">        return instanceId;</span>
+    }
+
+    /**
+     * Gets plan ID.
+     *
+     * @return plan ID
+     */
+    public String getPlanId() {
+<span class="fc" id="L71">        return planId;</span>
+    }
+
+    /**
+     * Gets degree program ID.
+     *
+     * @return program ID
+     */
+    public String getProgramId() {
+<span class="fc" id="L80">        return programId;</span>
+    }
+
+    /**
+     * Gets optional catalog year.
+     *
+     * @return catalog year or null
+     */
+    public Integer getCatalogYear() {
+<span class="fc" id="L89">        return catalogYear;</span>
+    }
+
+    /**
+     * Gets a defensive copy of the saved candidate plan.
+     *
+     * @return candidate plan copy
+     */
+    public CandidatePlan getPlan() {
+<span class="fc" id="L98">        return SavedPlanRequest.copyPlan(plan);</span>
+    }
+
+    /**
+     * Gets saved timestamp string.
+     *
+     * @return ISO-8601 timestamp
+     */
+    public String getCreatedAt() {
+<span class="fc" id="L107">        return createdAt;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

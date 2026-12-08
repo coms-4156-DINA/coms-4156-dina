@@ -1,0 +1,1249 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlanGenerationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.service</a> &gt; <span class="el_source">PlanGenerationService.java</span></div><h1>PlanGenerationService.java</h1><pre class="source lang-java linenums">package com.dina.service;
+
+import com.dina.model.CandidatePlan;
+import com.dina.model.CompletedCourse;
+import com.dina.model.Course;
+import com.dina.model.DegreeProgram;
+import com.dina.model.PlanGenerationRequest;
+import com.dina.model.PlanGenerationResult;
+import com.dina.model.PlanSemester;
+import com.dina.repository.CourseRepository;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.springframework.stereotype.Service;
+
+/**
+ * Service constructing valid multi-semester candidate plans (Operation 4)
+ * from student transcript history, degree requirements, prerequisite graphs,
+ * term offerings, meeting-time constraints, credit bounds, and preferences.
+ */
+@Service
+public final class PlanGenerationService {
+
+    /** Maximum number of semesters that can be planned in one request. */
+    public static final int MAX_SEMESTERS = 12;
+
+    /** Maximum credits allowed per semester. */
+    public static final int MAX_CREDITS_PER_SEMESTER =
+            PlanValidationService.MAX_CREDITS_PER_SEMESTER;
+
+    /** Default maximum candidate plans to generate per request. */
+    public static final int DEFAULT_MAX_PLANS = 3;
+
+    /** Upper bound on candidate plans generated per request. */
+    public static final int MAX_CANDIDATE_PLANS = 5;
+
+    /** Default starting academic term when none is specified. */
+    public static final String DEFAULT_START_TERM = &quot;FALL2026&quot;;
+
+    /** Soft credit target for light course load preference. */
+    public static final int LIGHT_LOAD_CREDITS = 12;
+
+    /** Soft credit target for balanced course load preference. */
+    public static final int BALANCED_LOAD_CREDITS = 15;
+
+    /** Fallback credit value when catalog credits are unavailable. */
+    private static final int DEFAULT_COURSE_CREDITS = 3;
+
+    /** Light course load identifier. */
+    private static final String LOAD_LIGHT = &quot;LIGHT&quot;;
+
+    /** Balanced course load identifier. */
+    private static final String LOAD_BALANCED = &quot;BALANCED&quot;;
+
+    /** Heavy course load identifier. */
+    private static final String LOAD_HEAVY = &quot;HEAVY&quot;;
+
+    /** Supported academic term pattern (e.g., FALL2026). */
+<span class="fc" id="L76">    private static final Pattern TERM_PATTERN = Pattern.compile(</span>
+            &quot;^(FALL|SPRING|SUMMER)(\\d{4})$&quot;, Pattern.CASE_INSENSITIVE);
+
+    /** Supported meeting time pattern (e.g., MW 10:10-11:25). */
+<span class="fc" id="L80">    private static final Pattern MEETING_PATTERN = Pattern.compile(</span>
+            &quot;^([A-Za-z]+)\\s+(\\d{1,2}:\\d{2})-(\\d{1,2}:\\d{2})$&quot;);
+
+    /** Flexible hour:minute parser for meeting times. */
+<span class="fc" id="L84">    private static final DateTimeFormatter TIME_FORMATTER =</span>
+<span class="fc" id="L85">            DateTimeFormatter.ofPattern(&quot;H:mm&quot;);</span>
+
+    /** Repository providing catalog courses and degree programs. */
+    private final CourseRepository courseRepository;
+
+    /**
+     * Constructs PlanGenerationService with the backing repository.
+     *
+     * @param courseRepository course and program repository
+     */
+<span class="fc" id="L95">    public PlanGenerationService(final CourseRepository courseRepository) {</span>
+<span class="fc" id="L96">        this.courseRepository = courseRepository;</span>
+<span class="fc" id="L97">    }</span>
+
+    /**
+     * Checks whether a course load preference value is valid.
+     *
+     * @param courseLoad course load string
+     * @return true if LIGHT, BALANCED, or HEAVY (case-insensitive)
+     */
+    public static boolean isSupportedCourseLoad(final String courseLoad) {
+<span class="fc bfc" id="L106" title="All 4 branches covered.">        if (courseLoad == null || courseLoad.isBlank()) {</span>
+<span class="fc" id="L107">            return false;</span>
+        }
+<span class="fc" id="L109">        final String upper = courseLoad.trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        return LOAD_LIGHT.equals(upper)</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">                || LOAD_BALANCED.equals(upper)</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">                || LOAD_HEAVY.equals(upper);</span>
+    }
+
+    /**
+     * Checks whether a term string follows SEASONYYYY format.
+     *
+     * @param term academic term string
+     * @return true if formatted as FALL/SPRING/SUMMER followed by 4 digits
+     */
+    public static boolean isValidTerm(final String term) {
+<span class="fc bfc" id="L122" title="All 4 branches covered.">        if (term == null || term.isBlank()) {</span>
+<span class="fc" id="L123">            return false;</span>
+        }
+<span class="fc" id="L125">        return TERM_PATTERN.matcher(term.trim()).matches();</span>
+    }
+
+    /**
+     * Generates one or more valid semester-by-semester candidate plans.
+     *
+     * @param request plan generation inputs and constraints
+     * @return generated candidate plans and constraint/limitation explanations
+     * @throws IllegalArgumentException if request parameters are malformed
+     * @throws NoSuchElementException if the requested degree program is absent
+     */
+    public PlanGenerationResult generatePlan(
+            final PlanGenerationRequest request
+    ) {
+<span class="fc" id="L139">        validateRequest(request);</span>
+<span class="fc" id="L140">        final DegreeProgram program = resolveProgram(request);</span>
+<span class="fc" id="L141">        final PlanningContext ctx = buildPlanningContext(request, program);</span>
+<span class="fc" id="L142">        final List&lt;PlanStrategy&gt; strategies =</span>
+<span class="fc" id="L143">                selectStrategies(ctx.courseLoad, ctx.maxPlans);</span>
+
+<span class="fc" id="L145">        final List&lt;CandidatePlan&gt; distinctPlans = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L146">        final Set&lt;String&gt; seenSignatures = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L147">        List&lt;String&gt; bestMissingRequired = null;</span>
+<span class="fc" id="L148">        int bestPlannedCredits = 0;</span>
+
+<span class="fc bfc" id="L150" title="All 2 branches covered.">        for (final PlanStrategy strategy : strategies) {</span>
+<span class="fc" id="L151">            final SimulationOutcome outcome = simulatePlan(strategy, ctx);</span>
+<span class="fc bfc" id="L152" title="All 2 branches covered.">            if (!outcome.plan.getSemesters().isEmpty()) {</span>
+<span class="fc" id="L153">                final String sig = buildSignature(outcome.plan);</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">                if (seenSignatures.add(sig)</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">                        &amp;&amp; distinctPlans.size() &lt; ctx.maxPlans) {</span>
+<span class="fc" id="L156">                    distinctPlans.add(outcome.plan);</span>
+                }
+            }
+<span class="fc bfc" id="L159" title="All 2 branches covered.">            if (isBetterOutcome(</span>
+                    outcome, bestMissingRequired, bestPlannedCredits)) {
+<span class="fc" id="L161">                bestMissingRequired = outcome.unscheduledRequired;</span>
+<span class="fc" id="L162">                bestPlannedCredits = outcome.plannedCredits;</span>
+            }
+<span class="fc" id="L164">        }</span>
+
+<span class="pc bpc" id="L166" title="1 of 2 branches missed.">        final List&lt;String&gt; finalMissing = bestMissingRequired == null</span>
+<span class="pc" id="L167">                ? Collections.emptyList() : bestMissingRequired;</span>
+<span class="fc" id="L168">        final List&lt;String&gt; unsatisfied = new ArrayList&lt;&gt;(</span>
+                ctx.unsatisfiedConstraints);
+<span class="fc" id="L170">        final List&lt;String&gt; limitations = new ArrayList&lt;&gt;(ctx.limitations);</span>
+
+<span class="fc" id="L172">        diagnoseOutcome(</span>
+                ctx, distinctPlans, finalMissing, bestPlannedCredits,
+                unsatisfied, limitations);
+
+<span class="fc bfc" id="L176" title="All 2 branches covered.">        final boolean completable = finalMissing.isEmpty()</span>
+                &amp;&amp; (ctx.earnedCredits + bestPlannedCredits)
+<span class="fc bfc" id="L178" title="All 2 branches covered.">                        &gt;= program.getTotalCreditsRequired();</span>
+
+<span class="fc" id="L180">        return new PlanGenerationResult(</span>
+<span class="fc" id="L181">                program.getProgramId(),</span>
+<span class="fc" id="L182">                program.getCatalogYear(),</span>
+                completable,
+                distinctPlans,
+                finalMissing,
+                unsatisfied,
+                limitations
+        );
+    }
+
+    private void validateRequest(final PlanGenerationRequest request) {
+<span class="fc bfc" id="L192" title="All 2 branches covered.">        if (request == null) {</span>
+<span class="fc" id="L193">            throw new IllegalArgumentException(</span>
+                    &quot;Plan generation request cannot be null.&quot;);
+        }
+<span class="fc bfc" id="L196" title="All 2 branches covered.">        final boolean blankProgramId = request.getProgramId() == null</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">                || request.getProgramId().isBlank();</span>
+<span class="fc" id="L198">        final DegreeProgram inline = request.getDegreeRequirements();</span>
+<span class="fc bfc" id="L199" title="All 4 branches covered.">        if (blankProgramId &amp;&amp; inline == null) {</span>
+<span class="fc" id="L200">            throw new IllegalArgumentException(</span>
+                    &quot;Either programId or degreeRequirements is required.&quot;);
+        }
+<span class="fc bfc" id="L203" title="All 2 branches covered.">        if (inline != null) {</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">            final boolean blankInlineId = inline.getProgramId() == null</span>
+<span class="fc bfc" id="L205" title="All 2 branches covered.">                    || inline.getProgramId().isBlank();</span>
+<span class="pc bpc" id="L206" title="1 of 4 branches missed.">            if (blankProgramId &amp;&amp; blankInlineId) {</span>
+<span class="fc" id="L207">                throw new IllegalArgumentException(</span>
+                        &quot;Inline degreeRequirements must specify programId.&quot;);
+            }
+<span class="fc bfc" id="L210" title="All 2 branches covered.">            if (inline.getTotalCreditsRequired() &lt; 0</span>
+<span class="fc bfc" id="L211" title="All 2 branches covered.">                    || inline.getCatalogYear() &lt; 0) {</span>
+<span class="fc" id="L212">                throw new IllegalArgumentException(</span>
+                        &quot;Inline program credits and year cannot be negative.&quot;);
+            }
+        }
+<span class="fc bfc" id="L216" title="All 4 branches covered.">        if (request.getCatalogYear() != null &amp;&amp; request.getCatalogYear() &lt;= 0) {</span>
+<span class="fc" id="L217">            throw new IllegalArgumentException(</span>
+                    &quot;catalogYear must be a positive integer.&quot;);
+        }
+<span class="fc" id="L220">        validateNumericBounds(request);</span>
+<span class="fc bfc" id="L221" title="All 2 branches covered.">        if (request.getCourseLoad() != null</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">                &amp;&amp; !isSupportedCourseLoad(request.getCourseLoad())) {</span>
+<span class="fc" id="L223">            throw new IllegalArgumentException(</span>
+                    &quot;Unsupported courseLoad; expected LIGHT, BALANCED, &quot;
+                            + &quot;or HEAVY.&quot;);
+        }
+<span class="fc bfc" id="L227" title="All 2 branches covered.">        if (request.getStartTerm() != null</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">                &amp;&amp; !isValidTerm(request.getStartTerm())) {</span>
+<span class="fc" id="L229">            throw new IllegalArgumentException(</span>
+                    &quot;Invalid startTerm; expected FALLYYYY, SPRINGYYYY, &quot;
+                            + &quot;or SUMMERYYYY.&quot;);
+        }
+<span class="fc" id="L233">    }</span>
+
+    private void validateNumericBounds(final PlanGenerationRequest request) {
+<span class="fc" id="L236">        final Integer semesters = request.getSemestersRemaining();</span>
+<span class="fc bfc" id="L237" title="All 4 branches covered.">        if (semesters == null || semesters &lt;= 0</span>
+<span class="fc bfc" id="L238" title="All 2 branches covered.">                || semesters &gt; MAX_SEMESTERS) {</span>
+<span class="fc" id="L239">            throw new IllegalArgumentException(</span>
+                    &quot;semestersRemaining must be between 1 and &quot;
+                            + MAX_SEMESTERS + &quot;.&quot;);
+        }
+<span class="fc" id="L243">        final Integer minCredits = request.getMinCreditsPerSemester();</span>
+<span class="fc bfc" id="L244" title="All 4 branches covered.">        if (minCredits != null &amp;&amp; (minCredits &lt; 0</span>
+<span class="fc bfc" id="L245" title="All 2 branches covered.">                || minCredits &gt; MAX_CREDITS_PER_SEMESTER)) {</span>
+<span class="fc" id="L246">            throw new IllegalArgumentException(</span>
+                    &quot;minCreditsPerSemester must be between 0 and &quot;
+                            + MAX_CREDITS_PER_SEMESTER + &quot;.&quot;);
+        }
+<span class="fc" id="L250">        final Integer maxCredits = request.getMaxCreditsPerSemester();</span>
+<span class="fc bfc" id="L251" title="All 4 branches covered.">        if (maxCredits != null &amp;&amp; (maxCredits &lt;= 0</span>
+<span class="fc bfc" id="L252" title="All 2 branches covered.">                || maxCredits &gt; MAX_CREDITS_PER_SEMESTER)) {</span>
+<span class="fc" id="L253">            throw new IllegalArgumentException(</span>
+                    &quot;maxCreditsPerSemester must be between 1 and &quot;
+                            + MAX_CREDITS_PER_SEMESTER + &quot;.&quot;);
+        }
+<span class="fc bfc" id="L257" title="All 2 branches covered.">        final int effectiveMin = minCredits == null ? 0 : minCredits;</span>
+<span class="fc bfc" id="L258" title="All 2 branches covered.">        final int effectiveMax = maxCredits == null</span>
+<span class="fc" id="L259">                ? MAX_CREDITS_PER_SEMESTER : maxCredits;</span>
+<span class="fc bfc" id="L260" title="All 2 branches covered.">        if (effectiveMin &gt; effectiveMax) {</span>
+<span class="fc" id="L261">            throw new IllegalArgumentException(</span>
+                    &quot;minCreditsPerSemester cannot exceed &quot;
+                            + &quot;maxCreditsPerSemester.&quot;);
+        }
+<span class="fc" id="L265">        final Integer maxPlans = request.getMaxPlans();</span>
+<span class="fc bfc" id="L266" title="All 2 branches covered.">        if (maxPlans != null</span>
+<span class="fc bfc" id="L267" title="All 4 branches covered.">                &amp;&amp; (maxPlans &lt;= 0 || maxPlans &gt; MAX_CANDIDATE_PLANS)) {</span>
+<span class="fc" id="L268">            throw new IllegalArgumentException(</span>
+                    &quot;maxPlans must be between 1 and &quot;
+                            + MAX_CANDIDATE_PLANS + &quot;.&quot;);
+        }
+<span class="fc" id="L272">    }</span>
+
+    private DegreeProgram resolveProgram(final PlanGenerationRequest request) {
+<span class="fc" id="L275">        final DegreeProgram inline = request.getDegreeRequirements();</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">        if (inline != null) {</span>
+<span class="pc bpc" id="L277" title="1 of 2 branches missed.">            if (inline.getProgramId() == null</span>
+<span class="nc bnc" id="L278" title="All 2 branches missed.">                    || inline.getProgramId().isBlank()) {</span>
+<span class="fc" id="L279">                inline.setProgramId(request.getProgramId().trim());</span>
+            }
+<span class="fc" id="L281">            return inline;</span>
+        }
+<span class="fc" id="L283">        final Optional&lt;DegreeProgram&gt; found = courseRepository.findProgramById(</span>
+<span class="fc" id="L284">                request.getProgramId().trim(), request.getCatalogYear());</span>
+<span class="fc" id="L285">        return found.orElseThrow(() -&gt; new NoSuchElementException(</span>
+<span class="fc" id="L286">                &quot;Degree program not found: &quot; + request.getProgramId()));</span>
+    }
+
+    private PlanningContext buildPlanningContext(
+            final PlanGenerationRequest request,
+            final DegreeProgram program
+    ) {
+<span class="fc bfc" id="L293" title="All 2 branches covered.">        final int minCredits = request.getMinCreditsPerSemester() == null</span>
+<span class="fc" id="L294">                ? 0 : request.getMinCreditsPerSemester();</span>
+<span class="fc bfc" id="L295" title="All 2 branches covered.">        final int maxCredits = request.getMaxCreditsPerSemester() == null</span>
+<span class="fc" id="L296">                ? MAX_CREDITS_PER_SEMESTER</span>
+<span class="fc" id="L297">                : request.getMaxCreditsPerSemester();</span>
+<span class="fc bfc" id="L298" title="All 2 branches covered.">        final String courseLoad = request.getCourseLoad() == null</span>
+<span class="fc" id="L299">                ? LOAD_BALANCED</span>
+<span class="fc" id="L300">                : request.getCourseLoad().trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L301" title="All 2 branches covered.">        final int maxPlans = request.getMaxPlans() == null</span>
+<span class="fc" id="L302">                ? DEFAULT_MAX_PLANS : request.getMaxPlans();</span>
+<span class="fc bfc" id="L303" title="All 2 branches covered.">        final String startTerm = request.getStartTerm() == null</span>
+<span class="fc" id="L304">                ? DEFAULT_START_TERM</span>
+<span class="fc" id="L305">                : request.getStartTerm().trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L306">        final List&lt;String&gt; terms = buildTermSequence(</span>
+<span class="fc" id="L307">                startTerm, request.getSemestersRemaining(),</span>
+<span class="fc" id="L308">                request.isIncludeSummer());</span>
+<span class="fc" id="L309">        final PlanningContext ctx = new PlanningContext(</span>
+                program, minCredits, maxCredits, courseLoad, maxPlans, terms);
+
+<span class="fc bfc" id="L312" title="All 2 branches covered.">        for (final String dept : request.getPreferredDepartments()) {</span>
+<span class="pc bpc" id="L313" title="2 of 4 branches missed.">            if (dept != null &amp;&amp; !dept.isBlank()) {</span>
+<span class="fc" id="L314">                ctx.preferredDepartments.add(</span>
+<span class="fc" id="L315">                        dept.trim().toUpperCase(Locale.ROOT));</span>
+            }
+<span class="fc" id="L317">        }</span>
+<span class="fc bfc" id="L318" title="All 2 branches covered.">        for (final String excl : request.getExcludedCourses()) {</span>
+<span class="pc bpc" id="L319" title="2 of 4 branches missed.">            if (excl != null &amp;&amp; !excl.isBlank()) {</span>
+<span class="fc" id="L320">                ctx.excludedIds.add(excl.trim().toUpperCase(Locale.ROOT));</span>
+            }
+<span class="fc" id="L322">        }</span>
+<span class="fc" id="L323">        populateTranscript(request, program, ctx);</span>
+<span class="fc" id="L324">        populateCoursePool(program, ctx);</span>
+<span class="fc" id="L325">        ctx.initDownstreamDepth(computeDownstreamDepths(ctx.catalogCourses));</span>
+<span class="fc" id="L326">        return ctx;</span>
+    }
+
+    private void populateTranscript(
+            final PlanGenerationRequest request,
+            final DegreeProgram program,
+            final PlanningContext ctx
+    ) {
+<span class="fc" id="L334">        final Map&lt;String, Integer&gt; creditsByCourse = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L335">        int earned = 0;</span>
+<span class="fc bfc" id="L336" title="All 2 branches covered.">        for (final CompletedCourse cc : request.getCompletedCourses()) {</span>
+<span class="pc bpc" id="L337" title="1 of 4 branches missed.">            if (cc == null || cc.getCourseId() == null</span>
+<span class="pc bpc" id="L338" title="1 of 2 branches missed.">                    || cc.getCourseId().isBlank()) {</span>
+<span class="nc" id="L339">                continue;</span>
+            }
+<span class="fc" id="L341">            final String id = cc.getCourseId().trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L342">            final Optional&lt;Course&gt; optCourse =</span>
+<span class="fc" id="L343">                    courseRepository.findCourseById(id);</span>
+<span class="fc" id="L344">            final String courseMin = optCourse</span>
+<span class="fc" id="L345">                    .map(Course::getMinPassingGrade).orElse(null);</span>
+<span class="fc bfc" id="L346" title="All 2 branches covered.">            if (meetsMinimumGrade(</span>
+<span class="fc" id="L347">                    cc.getGrade(), program.getMinPassingGrade(), courseMin)) {</span>
+<span class="fc" id="L348">                int credits = cc.getCredits();</span>
+<span class="fc bfc" id="L349" title="All 2 branches covered.">                if (credits &lt;= 0) {</span>
+<span class="fc" id="L350">                    credits = optCourse.map(Course::getCredits)</span>
+<span class="fc" id="L351">                            .orElse(DEFAULT_COURSE_CREDITS);</span>
+                }
+<span class="fc" id="L353">                final Integer prev = creditsByCourse.put(id, credits);</span>
+<span class="fc bfc" id="L354" title="All 2 branches covered.">                earned += credits - (prev == null ? 0 : prev);</span>
+<span class="fc" id="L355">                ctx.alreadyKnownIds.add(id);</span>
+            }
+<span class="fc" id="L357">        }</span>
+<span class="fc" id="L358">        ctx.initEarnedCredits(earned);</span>
+
+<span class="fc" id="L360">        final List&lt;String&gt; trackedInProgress = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L361" title="All 2 branches covered.">        for (final String inProg : request.getInProgressCourses()) {</span>
+<span class="pc bpc" id="L362" title="2 of 4 branches missed.">            if (inProg != null &amp;&amp; !inProg.isBlank()) {</span>
+<span class="fc" id="L363">                final String norm = inProg.trim().toUpperCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L364" title="1 of 2 branches missed.">                if (ctx.alreadyKnownIds.add(norm)) {</span>
+<span class="fc" id="L365">                    trackedInProgress.add(norm);</span>
+                }
+            }
+<span class="fc" id="L368">        }</span>
+<span class="fc bfc" id="L369" title="All 2 branches covered.">        if (!trackedInProgress.isEmpty()) {</span>
+<span class="fc" id="L370">            ctx.limitations.add(&quot;In-progress courses &quot; + trackedInProgress</span>
+                    + &quot; were treated as prerequisite-satisfying and excluded &quot;
+                    + &quot;from future semesters.&quot;);
+        }
+<span class="fc" id="L374">    }</span>
+
+    private void populateCoursePool(
+            final DegreeProgram program,
+            final PlanningContext ctx
+    ) {
+<span class="fc" id="L380">        final Set&lt;String&gt; mandatoryIds = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc" id="L381">        final Deque&lt;String&gt; queue = new ArrayDeque&lt;&gt;();</span>
+
+<span class="fc bfc" id="L383" title="All 2 branches covered.">        for (final String rawId : program.getRequiredCourseIds()) {</span>
+<span class="pc bpc" id="L384" title="2 of 4 branches missed.">            if (rawId == null || rawId.isBlank()) {</span>
+<span class="nc" id="L385">                continue;</span>
+            }
+<span class="fc" id="L387">            final String id = rawId.trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L388" title="All 2 branches covered.">            if (ctx.alreadyKnownIds.contains(id)</span>
+<span class="pc bpc" id="L389" title="1 of 2 branches missed.">                    || !ctx.requiredIds.add(id)) {</span>
+<span class="nc" id="L390">                continue;</span>
+            }
+<span class="fc bfc" id="L392" title="All 2 branches covered.">            if (ctx.excludedIds.contains(id)) {</span>
+<span class="fc" id="L393">                ctx.blockedRequiredIds.add(id);</span>
+<span class="fc" id="L394">                ctx.unsatisfiedConstraints.add(&quot;Required course &quot; + id</span>
+                        + &quot; was excluded by request preferences.&quot;);
+<span class="fc" id="L396">                continue;</span>
+            }
+<span class="fc" id="L398">            final Optional&lt;Course&gt; opt = courseRepository.findCourseById(id);</span>
+<span class="fc bfc" id="L399" title="All 2 branches covered.">            if (opt.isEmpty()) {</span>
+<span class="fc" id="L400">                ctx.blockedRequiredIds.add(id);</span>
+<span class="fc" id="L401">                ctx.unsatisfiedConstraints.add(&quot;Required course &quot; + id</span>
+                        + &quot; was not found in the course catalog.&quot;);
+<span class="fc" id="L403">                continue;</span>
+            }
+<span class="fc" id="L405">            ctx.catalogCourses.put(id, opt.get());</span>
+<span class="fc" id="L406">            mandatoryIds.add(id);</span>
+<span class="fc" id="L407">            queue.add(id);</span>
+<span class="fc" id="L408">        }</span>
+
+<span class="fc" id="L410">        expandBridgePrerequisites(queue, mandatoryIds, ctx);</span>
+<span class="fc" id="L411">        ctx.mandatoryIds.addAll(mandatoryIds);</span>
+
+<span class="fc" id="L413">        final List&lt;String&gt; missingElectives = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L414" title="All 2 branches covered.">        for (final String rawId : program.getElectiveCourseIds()) {</span>
+<span class="pc bpc" id="L415" title="2 of 4 branches missed.">            if (rawId == null || rawId.isBlank()) {</span>
+<span class="nc" id="L416">                continue;</span>
+            }
+<span class="fc" id="L418">            final String id = rawId.trim().toUpperCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L419" title="1 of 2 branches missed.">            if (ctx.alreadyKnownIds.contains(id)</span>
+<span class="pc bpc" id="L420" title="1 of 2 branches missed.">                    || ctx.excludedIds.contains(id)</span>
+<span class="pc bpc" id="L421" title="1 of 2 branches missed.">                    || ctx.mandatoryIds.contains(id)) {</span>
+<span class="nc" id="L422">                continue;</span>
+            }
+<span class="fc" id="L424">            final Optional&lt;Course&gt; opt = courseRepository.findCourseById(id);</span>
+<span class="fc bfc" id="L425" title="All 2 branches covered.">            if (opt.isPresent()) {</span>
+<span class="fc" id="L426">                ctx.catalogCourses.put(id, opt.get());</span>
+<span class="fc" id="L427">                ctx.electiveIds.add(id);</span>
+            } else {
+<span class="fc" id="L429">                missingElectives.add(id);</span>
+            }
+<span class="fc" id="L431">        }</span>
+<span class="fc bfc" id="L432" title="All 2 branches covered.">        if (!missingElectives.isEmpty()) {</span>
+<span class="fc" id="L433">            ctx.limitations.add(&quot;Program elective course(s) &quot;</span>
+                    + missingElectives
+                    + &quot; were not found in the course catalog.&quot;);
+        }
+<span class="fc" id="L437">    }</span>
+
+    private void expandBridgePrerequisites(
+            final Deque&lt;String&gt; queue,
+            final Set&lt;String&gt; mandatoryIds,
+            final PlanningContext ctx
+    ) {
+<span class="fc" id="L444">        final List&lt;String&gt; addedBridges = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L445" title="All 2 branches covered.">        while (!queue.isEmpty()) {</span>
+<span class="fc" id="L446">            final String id = queue.poll();</span>
+<span class="fc" id="L447">            final Course course = ctx.catalogCourses.get(id);</span>
+<span class="pc bpc" id="L448" title="1 of 2 branches missed.">            if (course == null) {</span>
+<span class="nc" id="L449">                continue;</span>
+            }
+<span class="fc bfc" id="L451" title="All 2 branches covered.">            for (final String rawPrereq : course.getPrerequisites()) {</span>
+<span class="pc bpc" id="L452" title="2 of 4 branches missed.">                if (rawPrereq == null || rawPrereq.isBlank()) {</span>
+<span class="nc" id="L453">                    continue;</span>
+                }
+<span class="fc" id="L455">                final String prereq = rawPrereq.trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L456" title="All 2 branches covered.">                if (ctx.alreadyKnownIds.contains(prereq)) {</span>
+<span class="fc" id="L457">                    continue;</span>
+                }
+<span class="fc bfc" id="L459" title="All 2 branches covered.">                if (ctx.excludedIds.contains(prereq)) {</span>
+<span class="fc" id="L460">                    markBlockedIfRequired(id, prereq,</span>
+                            &quot;excluded by preferences&quot;, ctx);
+<span class="fc" id="L462">                    continue;</span>
+                }
+<span class="fc bfc" id="L464" title="All 2 branches covered.">                if (ctx.catalogCourses.containsKey(prereq)) {</span>
+<span class="fc" id="L465">                    continue;</span>
+                }
+<span class="fc" id="L467">                final Optional&lt;Course&gt; optPrereq =</span>
+<span class="fc" id="L468">                        courseRepository.findCourseById(prereq);</span>
+<span class="fc bfc" id="L469" title="All 2 branches covered.">                if (optPrereq.isPresent()) {</span>
+<span class="fc" id="L470">                    ctx.catalogCourses.put(prereq, optPrereq.get());</span>
+<span class="fc" id="L471">                    mandatoryIds.add(prereq);</span>
+<span class="fc" id="L472">                    addedBridges.add(prereq);</span>
+<span class="fc" id="L473">                    queue.add(prereq);</span>
+                } else {
+<span class="fc" id="L475">                    markBlockedIfRequired(id, prereq,</span>
+                            &quot;missing from the course catalog&quot;, ctx);
+                }
+<span class="fc" id="L478">            }</span>
+<span class="fc" id="L479">        }</span>
+<span class="fc bfc" id="L480" title="All 2 branches covered.">        if (!addedBridges.isEmpty()) {</span>
+<span class="fc" id="L481">            ctx.limitations.add(&quot;Included prerequisite course(s) &quot;</span>
+                    + addedBridges
+                    + &quot; not explicitly listed in program requirements &quot;
+                    + &quot;to unlock required courses.&quot;);
+        }
+<span class="fc" id="L486">    }</span>
+
+    private void markBlockedIfRequired(
+            final String courseId,
+            final String prereqId,
+            final String reason,
+            final PlanningContext ctx
+    ) {
+<span class="pc bpc" id="L494" title="1 of 2 branches missed.">        if (ctx.requiredIds.contains(courseId)) {</span>
+<span class="fc" id="L495">            ctx.blockedRequiredIds.add(courseId);</span>
+        }
+<span class="fc" id="L497">        ctx.unsatisfiedConstraints.add(&quot;Course &quot; + courseId</span>
+                + &quot; requires prerequisite &quot; + prereqId + &quot;, which is &quot;
+                + reason + &quot;.&quot;);
+<span class="fc" id="L500">    }</span>
+
+    private SimulationOutcome simulatePlan(
+            final PlanStrategy strategy,
+            final PlanningContext ctx
+    ) {
+<span class="fc" id="L506">        final Set&lt;String&gt; completed = new HashSet&lt;&gt;(ctx.alreadyKnownIds);</span>
+<span class="fc" id="L507">        final List&lt;PlanSemester&gt; semesters = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L508">        int plannedCredits = 0;</span>
+
+<span class="fc bfc" id="L510" title="All 2 branches covered.">        for (int idx = 0; idx &lt; ctx.terms.size(); idx++) {</span>
+<span class="fc" id="L511">            final String term = ctx.terms.get(idx);</span>
+<span class="fc" id="L512">            final int remainingTerms = ctx.terms.size() - idx;</span>
+<span class="fc" id="L513">            final boolean needMoreCredits = (ctx.earnedCredits</span>
+<span class="fc bfc" id="L514" title="All 2 branches covered.">                    + plannedCredits) &lt; ctx.program.getTotalCreditsRequired();</span>
+<span class="fc" id="L515">            final boolean hasPendingRequired =</span>
+<span class="fc" id="L516">                    hasUncompleted(ctx.requiredIds, completed,</span>
+                            ctx.blockedRequiredIds);
+
+<span class="fc bfc" id="L519" title="All 4 branches covered.">            if (!hasPendingRequired &amp;&amp; !needMoreCredits) {</span>
+<span class="fc" id="L520">                break;</span>
+            }
+
+<span class="fc" id="L523">            final int softTarget = computeSemesterSoftCap(</span>
+                    strategy, ctx, completed, remainingTerms, plannedCredits);
+<span class="fc" id="L525">            final List&lt;Course&gt; eligible = findEligibleCourses(</span>
+                    term, completed, ctx, needMoreCredits);
+<span class="fc" id="L527">            eligible.sort(buildComparator(strategy, ctx, remainingTerms - 1));</span>
+
+<span class="fc" id="L529">            final List&lt;Course&gt; chosen = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L530">            int termCredits = 0;</span>
+
+<span class="fc bfc" id="L532" title="All 2 branches covered.">            for (final Course candidate : eligible) {</span>
+<span class="pc bpc" id="L533" title="1 of 2 branches missed.">                if (chosen.contains(candidate)) {</span>
+<span class="nc" id="L534">                    continue;</span>
+                }
+<span class="fc bfc" id="L536" title="All 2 branches covered.">                if (termCredits + candidate.getCredits() &gt; ctx.maxCredits) {</span>
+<span class="fc" id="L537">                    continue;</span>
+                }
+<span class="fc bfc" id="L539" title="All 2 branches covered.">                if (hasTimeConflictWithList(candidate, chosen)) {</span>
+<span class="fc" id="L540">                    continue;</span>
+                }
+<span class="fc" id="L542">                final boolean zeroSlack = hasZeroSlack(</span>
+                        candidate, remainingTerms - 1, ctx);
+<span class="fc bfc" id="L544" title="All 2 branches covered.">                final boolean belowSoft = termCredits &lt; softTarget;</span>
+<span class="fc bfc" id="L545" title="All 2 branches covered.">                final boolean needMin = termCredits &lt; ctx.minCredits;</span>
+<span class="pc bpc" id="L546" title="2 of 8 branches missed.">                if (strategy == PlanStrategy.FRONT_LOADED</span>
+                        || belowSoft || needMin || zeroSlack) {
+<span class="fc" id="L548">                    chosen.add(candidate);</span>
+<span class="fc" id="L549">                    termCredits += candidate.getCredits();</span>
+                }
+<span class="fc" id="L551">            }</span>
+
+<span class="fc bfc" id="L553" title="All 2 branches covered.">            if (!chosen.isEmpty()) {</span>
+<span class="fc" id="L554">                final List&lt;String&gt; ids = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L555" title="All 2 branches covered.">                for (final Course c : chosen) {</span>
+<span class="fc" id="L556">                    ids.add(c.getCourseId());</span>
+<span class="fc" id="L557">                    completed.add(normalizeId(c.getCourseId()));</span>
+<span class="fc" id="L558">                }</span>
+<span class="fc" id="L559">                semesters.add(new PlanSemester(term, ids));</span>
+<span class="fc" id="L560">                plannedCredits += termCredits;</span>
+            }
+        }
+
+<span class="fc" id="L564">        final List&lt;String&gt; unscheduledRequired = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L565" title="All 2 branches covered.">        for (final String reqId : ctx.requiredIds) {</span>
+<span class="fc bfc" id="L566" title="All 2 branches covered.">            if (!completed.contains(reqId)) {</span>
+<span class="fc" id="L567">                unscheduledRequired.add(reqId);</span>
+            }
+<span class="fc" id="L569">        }</span>
+<span class="fc" id="L570">        return new SimulationOutcome(</span>
+                new CandidatePlan(strategy.planId, semesters),
+                unscheduledRequired,
+                plannedCredits
+        );
+    }
+
+    private int computeSemesterSoftCap(
+            final PlanStrategy strategy,
+            final PlanningContext ctx,
+            final Set&lt;String&gt; completed,
+            final int remainingTerms,
+            final int plannedCredits
+    ) {
+<span class="fc bfc" id="L584" title="All 2 branches covered.">        if (strategy == PlanStrategy.FRONT_LOADED) {</span>
+<span class="fc" id="L585">            return ctx.maxCredits;</span>
+        }
+<span class="fc" id="L587">        int remainingPoolCredits = 0;</span>
+<span class="fc bfc" id="L588" title="All 2 branches covered.">        for (final String id : ctx.mandatoryIds) {</span>
+<span class="fc bfc" id="L589" title="All 2 branches covered.">            if (!completed.contains(id)</span>
+<span class="fc bfc" id="L590" title="All 2 branches covered.">                    &amp;&amp; !ctx.blockedRequiredIds.contains(id)) {</span>
+<span class="fc" id="L591">                final Course c = ctx.catalogCourses.get(id);</span>
+<span class="pc bpc" id="L592" title="1 of 2 branches missed.">                if (c != null) {</span>
+<span class="fc" id="L593">                    remainingPoolCredits += c.getCredits();</span>
+                }
+            }
+<span class="fc" id="L596">        }</span>
+<span class="fc" id="L597">        final int deficit = Math.max(0,</span>
+<span class="fc" id="L598">                ctx.program.getTotalCreditsRequired()</span>
+                        - (ctx.earnedCredits + plannedCredits));
+<span class="fc" id="L600">        int electiveCreditsRemaining = 0;</span>
+<span class="fc bfc" id="L601" title="All 2 branches covered.">        for (final String id : ctx.electiveIds) {</span>
+<span class="fc bfc" id="L602" title="All 2 branches covered.">            if (!completed.contains(id)) {</span>
+<span class="fc" id="L603">                final Course c = ctx.catalogCourses.get(id);</span>
+<span class="pc bpc" id="L604" title="1 of 2 branches missed.">                if (c != null) {</span>
+<span class="fc" id="L605">                    electiveCreditsRemaining += c.getCredits();</span>
+                }
+            }
+<span class="fc" id="L608">        }</span>
+<span class="fc" id="L609">        final int targetTotal = Math.max(remainingPoolCredits,</span>
+<span class="fc" id="L610">                Math.min(deficit, remainingPoolCredits</span>
+                        + electiveCreditsRemaining));
+<span class="fc" id="L612">        final int avg = (targetTotal + remainingTerms - 1) / remainingTerms;</span>
+<span class="fc" id="L613">        int cap = Math.max(ctx.minCredits, Math.min(ctx.maxCredits, avg));</span>
+
+<span class="fc bfc" id="L615" title="All 2 branches covered.">        if (strategy == PlanStrategy.LIGHT_START</span>
+<span class="fc bfc" id="L616" title="All 2 branches covered.">                || LOAD_LIGHT.equals(ctx.courseLoad)) {</span>
+<span class="fc" id="L617">            final int lightCap = Math.min(cap, LIGHT_LOAD_CREDITS);</span>
+<span class="fc" id="L618">            cap = Math.min(ctx.maxCredits,</span>
+<span class="fc" id="L619">                    Math.max(ctx.minCredits, lightCap));</span>
+<span class="fc bfc" id="L620" title="All 4 branches covered.">        } else if (LOAD_BALANCED.equals(ctx.courseLoad)</span>
+                &amp;&amp; strategy == PlanStrategy.BALANCED_LOAD) {
+<span class="fc" id="L622">            final int balCap = Math.min(</span>
+<span class="fc" id="L623">                    Math.max(cap, DEFAULT_COURSE_CREDITS),</span>
+                    BALANCED_LOAD_CREDITS);
+<span class="fc" id="L625">            cap = Math.min(ctx.maxCredits,</span>
+<span class="fc" id="L626">                    Math.max(ctx.minCredits, balCap));</span>
+        }
+<span class="fc" id="L628">        return cap;</span>
+    }
+
+    private List&lt;Course&gt; findEligibleCourses(
+            final String term,
+            final Set&lt;String&gt; completed,
+            final PlanningContext ctx,
+            final boolean needMoreCredits
+    ) {
+<span class="fc" id="L637">        final List&lt;Course&gt; eligible = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L638" title="All 2 branches covered.">        for (final String id : ctx.mandatoryIds) {</span>
+<span class="fc" id="L639">            addIfEligible(id, term, completed, ctx, eligible);</span>
+<span class="fc" id="L640">        }</span>
+<span class="pc bpc" id="L641" title="3 of 4 branches missed.">        if (needMoreCredits || ctx.minCredits &gt; 0) {</span>
+<span class="fc bfc" id="L642" title="All 2 branches covered.">            for (final String id : ctx.electiveIds) {</span>
+<span class="fc" id="L643">                addIfEligible(id, term, completed, ctx, eligible);</span>
+<span class="fc" id="L644">            }</span>
+        }
+<span class="fc" id="L646">        return eligible;</span>
+    }
+
+    private void addIfEligible(
+            final String id,
+            final String term,
+            final Set&lt;String&gt; completed,
+            final PlanningContext ctx,
+            final List&lt;Course&gt; eligible
+    ) {
+<span class="fc bfc" id="L656" title="All 4 branches covered.">        if (completed.contains(id) || ctx.blockedRequiredIds.contains(id)) {</span>
+<span class="fc" id="L657">            return;</span>
+        }
+<span class="fc" id="L659">        final Course course = ctx.catalogCourses.get(id);</span>
+<span class="pc bpc" id="L660" title="1 of 4 branches missed.">        if (course == null || !isOfferedInTerm(course, term)) {</span>
+<span class="fc" id="L661">            return;</span>
+        }
+<span class="fc bfc" id="L663" title="All 2 branches covered.">        for (final String rawPrereq : course.getPrerequisites()) {</span>
+<span class="pc bpc" id="L664" title="2 of 4 branches missed.">            if (rawPrereq == null || rawPrereq.isBlank()) {</span>
+<span class="nc" id="L665">                continue;</span>
+            }
+<span class="fc bfc" id="L667" title="All 2 branches covered.">            if (!completed.contains(</span>
+<span class="fc" id="L668">                    rawPrereq.trim().toUpperCase(Locale.ROOT))) {</span>
+<span class="fc" id="L669">                return;</span>
+            }
+<span class="fc" id="L671">        }</span>
+<span class="fc" id="L672">        eligible.add(course);</span>
+<span class="fc" id="L673">    }</span>
+
+    private Comparator&lt;Course&gt; buildComparator(
+            final PlanStrategy strategy,
+            final PlanningContext ctx,
+            final int remainingTermsAfterThis
+    ) {
+<span class="fc" id="L680">        return (final Course a, final Course b) -&gt; {</span>
+<span class="fc" id="L681">            final boolean aZero = hasZeroSlack(a, remainingTermsAfterThis, ctx);</span>
+<span class="fc" id="L682">            final boolean bZero = hasZeroSlack(b, remainingTermsAfterThis, ctx);</span>
+<span class="fc bfc" id="L683" title="All 2 branches covered.">            if (aZero != bZero) {</span>
+<span class="fc" id="L684">                return Boolean.compare(bZero, aZero);</span>
+            }
+<span class="fc" id="L686">            final boolean aMand = ctx.mandatoryIds.contains(</span>
+<span class="fc" id="L687">                    normalizeId(a.getCourseId()));</span>
+<span class="fc" id="L688">            final boolean bMand = ctx.mandatoryIds.contains(</span>
+<span class="fc" id="L689">                    normalizeId(b.getCourseId()));</span>
+<span class="fc bfc" id="L690" title="All 2 branches covered.">            if (strategy == PlanStrategy.PREFERENCE_FIRST) {</span>
+<span class="fc" id="L691">                final int prefCmp = Integer.compare(</span>
+<span class="fc" id="L692">                        departmentRank(a, ctx), departmentRank(b, ctx));</span>
+<span class="fc bfc" id="L693" title="All 2 branches covered.">                if (prefCmp != 0) {</span>
+<span class="fc" id="L694">                    return prefCmp;</span>
+                }
+<span class="fc" id="L696">                final int mandCmp = Boolean.compare(bMand, aMand);</span>
+<span class="fc bfc" id="L697" title="All 2 branches covered.">                if (mandCmp != 0) {</span>
+<span class="fc" id="L698">                    return mandCmp;</span>
+                }
+<span class="fc" id="L700">                return b.getCourseId().compareTo(a.getCourseId());</span>
+            }
+<span class="fc bfc" id="L702" title="All 2 branches covered.">            if (strategy == PlanStrategy.ELECTIVE_EARLY) {</span>
+<span class="fc" id="L703">                final int mandCmp = Boolean.compare(aMand, bMand);</span>
+<span class="fc bfc" id="L704" title="All 2 branches covered.">                if (mandCmp != 0) {</span>
+<span class="fc" id="L705">                    return mandCmp;</span>
+                }
+<span class="fc" id="L707">                return a.getCourseId().compareTo(b.getCourseId());</span>
+            }
+<span class="fc" id="L709">            final int mandCmp = Boolean.compare(bMand, aMand);</span>
+<span class="fc bfc" id="L710" title="All 2 branches covered.">            if (mandCmp != 0) {</span>
+<span class="fc" id="L711">                return mandCmp;</span>
+            }
+<span class="fc" id="L713">            final int depthCmp = Integer.compare(</span>
+<span class="fc" id="L714">                    ctx.downstreamDepth.getOrDefault(</span>
+<span class="fc" id="L715">                            normalizeId(b.getCourseId()), 0),</span>
+<span class="fc" id="L716">                    ctx.downstreamDepth.getOrDefault(</span>
+<span class="fc" id="L717">                            normalizeId(a.getCourseId()), 0));</span>
+<span class="fc bfc" id="L718" title="All 2 branches covered.">            if (depthCmp != 0) {</span>
+<span class="fc" id="L719">                return depthCmp;</span>
+            }
+<span class="fc" id="L721">            final int prefCmp = Integer.compare(</span>
+<span class="fc" id="L722">                    departmentRank(a, ctx), departmentRank(b, ctx));</span>
+<span class="fc bfc" id="L723" title="All 2 branches covered.">            if (prefCmp != 0) {</span>
+<span class="fc" id="L724">                return prefCmp;</span>
+            }
+<span class="fc bfc" id="L726" title="All 2 branches covered.">            if (strategy == PlanStrategy.FRONT_LOADED) {</span>
+<span class="fc" id="L727">                final int creditCmp = Integer.compare(</span>
+<span class="fc" id="L728">                        b.getCredits(), a.getCredits());</span>
+<span class="fc bfc" id="L729" title="All 2 branches covered.">                if (creditCmp != 0) {</span>
+<span class="fc" id="L730">                    return creditCmp;</span>
+                }
+            }
+<span class="fc" id="L733">            return a.getCourseId().compareTo(b.getCourseId());</span>
+        };
+    }
+
+    private static String normalizeId(final String id) {
+<span class="pc bpc" id="L738" title="1 of 2 branches missed.">        return id == null ? &quot;&quot; : id.trim().toUpperCase(Locale.ROOT);</span>
+    }
+
+    private int departmentRank(
+            final Course course,
+            final PlanningContext ctx
+    ) {
+<span class="pc bpc" id="L745" title="1 of 2 branches missed.">        if (course.getDepartment() == null</span>
+<span class="fc bfc" id="L746" title="All 2 branches covered.">                || ctx.preferredDepartments.isEmpty()) {</span>
+<span class="fc" id="L747">            return Integer.MAX_VALUE;</span>
+        }
+<span class="fc" id="L749">        final int idx = ctx.preferredDepartments.indexOf(</span>
+<span class="fc" id="L750">                course.getDepartment().trim().toUpperCase(Locale.ROOT));</span>
+<span class="fc bfc" id="L751" title="All 2 branches covered.">        return idx &gt;= 0 ? idx : Integer.MAX_VALUE;</span>
+    }
+
+    private boolean hasZeroSlack(
+            final Course candidate,
+            final int remainingTermsAfterThis,
+            final PlanningContext ctx
+    ) {
+<span class="fc" id="L759">        final String normId = normalizeId(candidate.getCourseId());</span>
+<span class="fc bfc" id="L760" title="All 2 branches covered.">        if (!ctx.mandatoryIds.contains(normId)) {</span>
+<span class="fc" id="L761">            return false;</span>
+        }
+<span class="fc" id="L763">        final int depth = ctx.downstreamDepth.getOrDefault(normId, 0);</span>
+<span class="fc bfc" id="L764" title="All 2 branches covered.">        return depth &gt;= remainingTermsAfterThis;</span>
+    }
+
+    private boolean hasUncompleted(
+            final Set&lt;String&gt; ids,
+            final Set&lt;String&gt; completed,
+            final Set&lt;String&gt; blocked
+    ) {
+<span class="fc bfc" id="L772" title="All 2 branches covered.">        for (final String id : ids) {</span>
+<span class="fc bfc" id="L773" title="All 4 branches covered.">            if (!completed.contains(id) &amp;&amp; !blocked.contains(id)) {</span>
+<span class="fc" id="L774">                return true;</span>
+            }
+<span class="fc" id="L776">        }</span>
+<span class="fc" id="L777">        return false;</span>
+    }
+
+    private void diagnoseOutcome(
+            final PlanningContext ctx,
+            final List&lt;CandidatePlan&gt; plans,
+            final List&lt;String&gt; missingRequired,
+            final int bestPlannedCredits,
+            final List&lt;String&gt; unsatisfied,
+            final List&lt;String&gt; limitations
+    ) {
+<span class="fc bfc" id="L788" title="All 2 branches covered.">        for (final String missingId : missingRequired) {</span>
+<span class="fc bfc" id="L789" title="All 2 branches covered.">            if (ctx.blockedRequiredIds.contains(missingId)) {</span>
+<span class="fc" id="L790">                continue;</span>
+            }
+<span class="fc" id="L792">            final Course course = ctx.catalogCourses.get(missingId);</span>
+<span class="pc bpc" id="L793" title="1 of 4 branches missed.">            if (course != null &amp;&amp; course.getCredits() &gt; ctx.maxCredits) {</span>
+<span class="fc" id="L794">                unsatisfied.add(&quot;Course &quot; + missingId + &quot; (&quot;</span>
+<span class="fc" id="L795">                        + course.getCredits() + &quot; credits) exceeds &quot;</span>
+                        + &quot;maxCreditsPerSemester (&quot; + ctx.maxCredits + &quot;).&quot;);
+            } else {
+<span class="fc" id="L798">                unsatisfied.add(&quot;Required course &quot; + missingId</span>
+                        + &quot; could not be scheduled within &quot;
+<span class="fc" id="L800">                        + ctx.terms.size()</span>
+                        + &quot; semester(s) due to prerequisite chains, &quot;
+                        + &quot;term offerings, or credit/time constraints.&quot;);
+            }
+<span class="fc" id="L804">        }</span>
+
+<span class="fc" id="L806">        final int totalCredits = ctx.earnedCredits + bestPlannedCredits;</span>
+<span class="fc" id="L807">        final int requiredCredits = ctx.program.getTotalCreditsRequired();</span>
+<span class="fc bfc" id="L808" title="All 2 branches covered.">        if (totalCredits &lt; requiredCredits) {</span>
+<span class="fc" id="L809">            unsatisfied.add(&quot;Best generated plan reaches &quot; + totalCredits</span>
+                    + &quot; of &quot; + requiredCredits + &quot; required credits (&quot;
+                    + (requiredCredits - totalCredits)
+                    + &quot; credit deficit beyond available catalog courses).&quot;);
+        }
+
+<span class="fc bfc" id="L815" title="All 4 branches covered.">        if (!plans.isEmpty() &amp;&amp; ctx.minCredits &gt; 0) {</span>
+<span class="fc" id="L816">            final CandidatePlan primary = plans.get(0);</span>
+<span class="fc bfc" id="L817" title="All 2 branches covered.">            for (final PlanSemester sem : primary.getSemesters()) {</span>
+<span class="fc" id="L818">                final int semCredits = sumSemesterCredits(sem, ctx);</span>
+<span class="fc bfc" id="L819" title="All 2 branches covered.">                if (semCredits &lt; ctx.minCredits) {</span>
+<span class="fc" id="L820">                    unsatisfied.add(&quot;Semester &quot; + sem.getTerm() + &quot; in &quot;</span>
+<span class="fc" id="L821">                            + primary.getPlanId() + &quot; scheduled &quot;</span>
+                            + semCredits + &quot; credits, below target minimum of &quot;
+                            + ctx.minCredits + &quot; credits due to prerequisite, &quot;
+                            + &quot;offering, or course availability constraints.&quot;);
+                }
+<span class="fc" id="L826">            }</span>
+        }
+
+<span class="fc bfc" id="L829" title="All 2 branches covered.">        if (plans.isEmpty()) {</span>
+<span class="pc bpc" id="L830" title="1 of 4 branches missed.">            if (missingRequired.isEmpty()</span>
+                    &amp;&amp; totalCredits &gt;= requiredCredits) {
+<span class="fc" id="L832">                limitations.add(&quot;All program courses and credit requirements &quot;</span>
+                        + &quot;are already satisfied; no future semesters needed.&quot;);
+            } else {
+<span class="fc" id="L835">                limitations.add(&quot;No valid non-empty semester schedule could &quot;</span>
+                        + &quot;be constructed under the provided constraints.&quot;);
+            }
+<span class="fc bfc" id="L838" title="All 2 branches covered.">        } else if (plans.size() &lt; ctx.maxPlans) {</span>
+<span class="fc" id="L839">            limitations.add(&quot;Generated &quot; + plans.size()</span>
+                    + &quot; distinct valid candidate plan(s) out of &quot;
+                    + ctx.maxPlans + &quot; requested; additional strategies &quot;
+                    + &quot;converged to identical schedules.&quot;);
+        }
+<span class="fc" id="L844">    }</span>
+
+    private int sumSemesterCredits(
+            final PlanSemester sem,
+            final PlanningContext ctx
+    ) {
+<span class="fc" id="L850">        int sum = 0;</span>
+<span class="fc bfc" id="L851" title="All 2 branches covered.">        for (final String id : sem.getCourseIds()) {</span>
+<span class="fc" id="L852">            final Course c = ctx.catalogCourses.get(normalizeId(id));</span>
+<span class="pc bpc" id="L853" title="1 of 2 branches missed.">            if (c != null) {</span>
+<span class="fc" id="L854">                sum += c.getCredits();</span>
+            }
+<span class="fc" id="L856">        }</span>
+<span class="fc" id="L857">        return sum;</span>
+    }
+
+    private boolean isBetterOutcome(
+            final SimulationOutcome candidate,
+            final List&lt;String&gt; bestMissingRequired,
+            final int bestPlannedCredits
+    ) {
+<span class="fc bfc" id="L865" title="All 2 branches covered.">        if (bestMissingRequired == null) {</span>
+<span class="fc" id="L866">            return true;</span>
+        }
+<span class="fc" id="L868">        final int missCmp = Integer.compare(</span>
+<span class="fc" id="L869">                candidate.unscheduledRequired.size(),</span>
+<span class="fc" id="L870">                bestMissingRequired.size());</span>
+<span class="fc bfc" id="L871" title="All 2 branches covered.">        if (missCmp != 0) {</span>
+<span class="pc bpc" id="L872" title="1 of 2 branches missed.">            return missCmp &lt; 0;</span>
+        }
+<span class="fc bfc" id="L874" title="All 2 branches covered.">        return candidate.plannedCredits &gt; bestPlannedCredits;</span>
+    }
+
+    private List&lt;PlanStrategy&gt; selectStrategies(
+            final String courseLoad,
+            final int maxPlans
+    ) {
+<span class="fc" id="L881">        final List&lt;PlanStrategy&gt; ordered = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L882" title="All 2 branches covered.">        if (LOAD_HEAVY.equals(courseLoad)) {</span>
+<span class="fc" id="L883">            ordered.add(PlanStrategy.FRONT_LOADED);</span>
+<span class="fc" id="L884">            ordered.add(PlanStrategy.BALANCED_LOAD);</span>
+<span class="fc" id="L885">            ordered.add(PlanStrategy.PREFERENCE_FIRST);</span>
+<span class="fc" id="L886">            ordered.add(PlanStrategy.ELECTIVE_EARLY);</span>
+<span class="fc" id="L887">            ordered.add(PlanStrategy.LIGHT_START);</span>
+<span class="fc bfc" id="L888" title="All 2 branches covered.">        } else if (LOAD_LIGHT.equals(courseLoad)) {</span>
+<span class="fc" id="L889">            ordered.add(PlanStrategy.LIGHT_START);</span>
+<span class="fc" id="L890">            ordered.add(PlanStrategy.BALANCED_LOAD);</span>
+<span class="fc" id="L891">            ordered.add(PlanStrategy.PREFERENCE_FIRST);</span>
+<span class="fc" id="L892">            ordered.add(PlanStrategy.ELECTIVE_EARLY);</span>
+<span class="fc" id="L893">            ordered.add(PlanStrategy.FRONT_LOADED);</span>
+        } else {
+<span class="fc" id="L895">            ordered.add(PlanStrategy.BALANCED_LOAD);</span>
+<span class="fc" id="L896">            ordered.add(PlanStrategy.FRONT_LOADED);</span>
+<span class="fc" id="L897">            ordered.add(PlanStrategy.PREFERENCE_FIRST);</span>
+<span class="fc" id="L898">            ordered.add(PlanStrategy.LIGHT_START);</span>
+<span class="fc" id="L899">            ordered.add(PlanStrategy.ELECTIVE_EARLY);</span>
+        }
+        // Evaluate all strategies to discover distinct plans up to maxPlans.
+<span class="pc bpc" id="L902" title="1 of 2 branches missed.">        return maxPlans &gt; 0 ? ordered : Collections.emptyList();</span>
+    }
+
+    private String buildSignature(final CandidatePlan plan) {
+<span class="fc" id="L906">        final StringBuilder sb = new StringBuilder();</span>
+<span class="fc bfc" id="L907" title="All 2 branches covered.">        for (final PlanSemester sem : plan.getSemesters()) {</span>
+<span class="fc" id="L908">            sb.append(sem.getTerm()).append(':');</span>
+<span class="fc bfc" id="L909" title="All 2 branches covered.">            for (final String id : sem.getCourseIds()) {</span>
+<span class="fc" id="L910">                sb.append(id).append(',');</span>
+<span class="fc" id="L911">            }</span>
+<span class="fc" id="L912">            sb.append(';');</span>
+<span class="fc" id="L913">        }</span>
+<span class="fc" id="L914">        return sb.toString();</span>
+    }
+
+    private List&lt;String&gt; buildTermSequence(
+            final String startTerm,
+            final int count,
+            final boolean includeSummer
+    ) {
+<span class="fc" id="L922">        final Matcher matcher = TERM_PATTERN.matcher(startTerm);</span>
+<span class="pc bpc" id="L923" title="1 of 2 branches missed.">        if (!matcher.matches()) {</span>
+<span class="nc" id="L924">            throw new IllegalArgumentException(</span>
+                    &quot;Invalid startTerm: &quot; + startTerm);
+        }
+<span class="fc" id="L927">        String season = matcher.group(1).toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L928">        int year = Integer.parseInt(matcher.group(2));</span>
+
+<span class="fc" id="L930">        final List&lt;String&gt; terms = new ArrayList&lt;&gt;(count);</span>
+<span class="fc bfc" id="L931" title="All 2 branches covered.">        for (int i = 0; i &lt; count; i++) {</span>
+<span class="fc" id="L932">            terms.add(season + year);</span>
+<span class="fc bfc" id="L933" title="All 2 branches covered.">            if (&quot;FALL&quot;.equals(season)) {</span>
+<span class="fc" id="L934">                season = &quot;SPRING&quot;;</span>
+<span class="fc" id="L935">                year++;</span>
+<span class="fc bfc" id="L936" title="All 2 branches covered.">            } else if (&quot;SPRING&quot;.equals(season)) {</span>
+<span class="fc bfc" id="L937" title="All 2 branches covered.">                season = includeSummer ? &quot;SUMMER&quot; : &quot;FALL&quot;;</span>
+            } else {
+<span class="fc" id="L939">                season = &quot;FALL&quot;;</span>
+            }
+        }
+<span class="fc" id="L942">        return terms;</span>
+    }
+
+    private Map&lt;String, Integer&gt; computeDownstreamDepths(
+            final Map&lt;String, Course&gt; courses
+    ) {
+<span class="fc" id="L948">        final Map&lt;String, Set&lt;String&gt;&gt; dependents = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L949" title="All 2 branches covered.">        for (final Course course : courses.values()) {</span>
+<span class="fc" id="L950">            final String courseId = normalizeId(course.getCourseId());</span>
+<span class="fc bfc" id="L951" title="All 2 branches covered.">            for (final String rawPrereq : course.getPrerequisites()) {</span>
+<span class="pc bpc" id="L952" title="2 of 4 branches missed.">                if (rawPrereq == null || rawPrereq.isBlank()) {</span>
+<span class="nc" id="L953">                    continue;</span>
+                }
+<span class="fc" id="L955">                final String prereq = normalizeId(rawPrereq);</span>
+<span class="fc" id="L956">                dependents.computeIfAbsent(prereq, k -&gt; new HashSet&lt;&gt;())</span>
+<span class="fc" id="L957">                        .add(courseId);</span>
+<span class="fc" id="L958">            }</span>
+<span class="fc" id="L959">        }</span>
+<span class="fc" id="L960">        final Map&lt;String, Integer&gt; memo = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L961" title="All 2 branches covered.">        for (final String id : courses.keySet()) {</span>
+<span class="fc" id="L962">            computeDepthDfs(id, dependents, memo, new HashSet&lt;&gt;());</span>
+<span class="fc" id="L963">        }</span>
+<span class="fc" id="L964">        return memo;</span>
+    }
+
+    private int computeDepthDfs(
+            final String id,
+            final Map&lt;String, Set&lt;String&gt;&gt; dependents,
+            final Map&lt;String, Integer&gt; memo,
+            final Set&lt;String&gt; visiting
+    ) {
+<span class="fc bfc" id="L973" title="All 2 branches covered.">        if (memo.containsKey(id)) {</span>
+<span class="fc" id="L974">            return memo.get(id);</span>
+        }
+<span class="fc bfc" id="L976" title="All 2 branches covered.">        if (!visiting.add(id)) {</span>
+<span class="fc" id="L977">            return 0;</span>
+        }
+<span class="fc" id="L979">        int best = 0;</span>
+<span class="fc bfc" id="L980" title="All 2 branches covered.">        for (final String child : dependents.getOrDefault(</span>
+<span class="fc" id="L981">                id, Collections.emptySet())) {</span>
+<span class="fc" id="L982">            best = Math.max(best,</span>
+<span class="fc" id="L983">                    1 + computeDepthDfs(child, dependents, memo, visiting));</span>
+<span class="fc" id="L984">        }</span>
+<span class="fc" id="L985">        visiting.remove(id);</span>
+<span class="fc" id="L986">        memo.put(id, best);</span>
+<span class="fc" id="L987">        return best;</span>
+    }
+
+    private boolean isOfferedInTerm(
+            final Course course,
+            final String term
+    ) {
+<span class="fc bfc" id="L994" title="All 2 branches covered.">        if (course.getSemestersOffered().isEmpty()) {</span>
+<span class="fc" id="L995">            return true;</span>
+        }
+<span class="fc" id="L997">        final String upperTerm = term.toUpperCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L998" title="All 2 branches covered.">        for (final String sem : course.getSemestersOffered()) {</span>
+<span class="pc bpc" id="L999" title="1 of 4 branches missed.">            if (sem != null &amp;&amp; upperTerm.contains(</span>
+<span class="fc" id="L1000">                    sem.trim().toUpperCase(Locale.ROOT))) {</span>
+<span class="fc" id="L1001">                return true;</span>
+            }
+<span class="fc" id="L1003">        }</span>
+<span class="fc" id="L1004">        return false;</span>
+    }
+
+    private boolean hasTimeConflictWithList(
+            final Course candidate,
+            final List&lt;Course&gt; existing
+    ) {
+<span class="fc bfc" id="L1011" title="All 2 branches covered.">        for (final Course other : existing) {</span>
+<span class="fc bfc" id="L1012" title="All 2 branches covered.">            if (hasTimeConflict(candidate, other)) {</span>
+<span class="fc" id="L1013">                return true;</span>
+            }
+<span class="fc" id="L1015">        }</span>
+<span class="fc" id="L1016">        return false;</span>
+    }
+
+    private boolean hasTimeConflict(final Course c1, final Course c2) {
+<span class="fc bfc" id="L1020" title="All 2 branches covered.">        for (final String t1 : c1.getMeetingTimes()) {</span>
+<span class="fc bfc" id="L1021" title="All 2 branches covered.">            for (final String t2 : c2.getMeetingTimes()) {</span>
+<span class="fc bfc" id="L1022" title="All 2 branches covered.">                if (timesOverlap(t1, t2)) {</span>
+<span class="fc" id="L1023">                    return true;</span>
+                }
+<span class="fc" id="L1025">            }</span>
+<span class="fc" id="L1026">        }</span>
+<span class="fc" id="L1027">        return false;</span>
+    }
+
+    private boolean timesOverlap(final String t1, final String t2) {
+<span class="pc bpc" id="L1031" title="2 of 4 branches missed.">        if (t1 == null || t2 == null) {</span>
+<span class="nc" id="L1032">            return false;</span>
+        }
+<span class="fc" id="L1034">        final Matcher m1 = MEETING_PATTERN.matcher(t1.trim());</span>
+<span class="fc" id="L1035">        final Matcher m2 = MEETING_PATTERN.matcher(t2.trim());</span>
+<span class="pc bpc" id="L1036" title="1 of 4 branches missed.">        if (!m1.matches() || !m2.matches()) {</span>
+<span class="fc" id="L1037">            return t1.trim().equalsIgnoreCase(t2.trim());</span>
+        }
+<span class="fc" id="L1039">        final String days1 = m1.group(1).toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L1040">        final String days2 = m2.group(1).toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L1041">        boolean sharedDay = false;</span>
+<span class="fc bfc" id="L1042" title="All 2 branches covered.">        for (int i = 0; i &lt; days1.length(); i++) {</span>
+<span class="fc bfc" id="L1043" title="All 2 branches covered.">            if (days2.indexOf(days1.charAt(i)) &gt;= 0) {</span>
+<span class="fc" id="L1044">                sharedDay = true;</span>
+<span class="fc" id="L1045">                break;</span>
+            }
+        }
+<span class="fc bfc" id="L1048" title="All 2 branches covered.">        if (!sharedDay) {</span>
+<span class="fc" id="L1049">            return false;</span>
+        }
+        try {
+<span class="fc" id="L1052">            final LocalTime start1 = LocalTime.parse(</span>
+<span class="fc" id="L1053">                    m1.group(2), TIME_FORMATTER);</span>
+<span class="fc" id="L1054">            final LocalTime end1 = LocalTime.parse(</span>
+<span class="fc" id="L1055">                    m1.group(3), TIME_FORMATTER);</span>
+<span class="fc" id="L1056">            final LocalTime start2 = LocalTime.parse(</span>
+<span class="fc" id="L1057">                    m2.group(2), TIME_FORMATTER);</span>
+<span class="fc" id="L1058">            final LocalTime end2 = LocalTime.parse(</span>
+<span class="fc" id="L1059">                    m2.group(3), TIME_FORMATTER);</span>
+<span class="fc bfc" id="L1060" title="All 4 branches covered.">            return start1.isBefore(end2) &amp;&amp; start2.isBefore(end1);</span>
+<span class="nc" id="L1061">        } catch (final DateTimeParseException e) {</span>
+<span class="nc" id="L1062">            return t1.trim().equalsIgnoreCase(t2.trim());</span>
+        }
+    }
+
+    private boolean meetsMinimumGrade(
+            final String grade,
+            final String programMin,
+            final String courseMin
+    ) {
+<span class="pc bpc" id="L1071" title="2 of 4 branches missed.">        if (grade == null || grade.isBlank()) {</span>
+<span class="nc" id="L1072">            return false;</span>
+        }
+<span class="fc" id="L1074">        final String norm = grade.trim().toUpperCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L1075" title="1 of 6 branches missed.">        if (norm.startsWith(&quot;F&quot;) || &quot;W&quot;.equals(norm) || &quot;INC&quot;.equals(norm)) {</span>
+<span class="fc" id="L1076">            return false;</span>
+        }
+<span class="fc bfc" id="L1078" title="All 2 branches covered.">        return satisfiesSingleMin(norm, programMin)</span>
+<span class="pc bpc" id="L1079" title="1 of 2 branches missed.">                &amp;&amp; satisfiesSingleMin(norm, courseMin);</span>
+    }
+
+    private boolean satisfiesSingleMin(
+            final String normGrade,
+            final String minGrade
+    ) {
+<span class="pc bpc" id="L1086" title="1 of 4 branches missed.">        if (minGrade == null || minGrade.isBlank()) {</span>
+<span class="fc" id="L1087">            return true;</span>
+        }
+<span class="fc" id="L1089">        final Double minPoints = letterGradeToPoints(minGrade);</span>
+<span class="pc bpc" id="L1090" title="1 of 2 branches missed.">        if (minPoints == null) {</span>
+<span class="nc" id="L1091">            return true;</span>
+        }
+<span class="fc" id="L1093">        final Double actualPoints = letterGradeToPoints(normGrade);</span>
+<span class="pc bpc" id="L1094" title="1 of 4 branches missed.">        return actualPoints != null &amp;&amp; actualPoints &gt;= minPoints;</span>
+    }
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] Letter grade to GPA points mapping
+    // -------------------------------------------------------------------------
+
+    private static Double letterGradeToPoints(final String grade) {
+<span class="pc bpc" id="L1102" title="1 of 2 branches missed.">        if (grade == null) {</span>
+<span class="nc" id="L1103">            return null;</span>
+        }
+<span class="pc bpc" id="L1105" title="7 of 13 branches missed.">        return switch (grade.trim().toUpperCase(Locale.ROOT)) {</span>
+<span class="fc" id="L1106">            case &quot;A+&quot;, &quot;A&quot; -&gt; 4.0;</span>
+<span class="fc" id="L1107">            case &quot;A-&quot; -&gt; 3.7;</span>
+<span class="fc" id="L1108">            case &quot;B+&quot; -&gt; 3.3;</span>
+<span class="nc" id="L1109">            case &quot;B&quot; -&gt; 3.0;</span>
+<span class="fc" id="L1110">            case &quot;B-&quot; -&gt; 2.7;</span>
+<span class="nc" id="L1111">            case &quot;C+&quot; -&gt; 2.3;</span>
+<span class="fc" id="L1112">            case &quot;C&quot; -&gt; 2.0;</span>
+<span class="fc" id="L1113">            case &quot;C-&quot; -&gt; 1.7;</span>
+<span class="nc" id="L1114">            case &quot;D+&quot; -&gt; 1.3;</span>
+<span class="nc" id="L1115">            case &quot;D&quot; -&gt; 1.0;</span>
+<span class="nc" id="L1116">            case &quot;D-&quot; -&gt; 0.7;</span>
+<span class="nc" id="L1117">            case &quot;F&quot; -&gt; 0.0;</span>
+<span class="nc" id="L1118">            default -&gt; null;</span>
+        };
+    }
+
+    /** Scheduling heuristics producing distinct valid candidate plans. */
+<span class="fc" id="L1123">    private enum PlanStrategy {</span>
+        /** Spreads credits evenly across remaining semesters. */
+<span class="fc" id="L1125">        BALANCED_LOAD(&quot;BALANCED_PATH&quot;),</span>
+        /** Packs eligible courses up to max credits per term. */
+<span class="fc" id="L1127">        FRONT_LOADED(&quot;FRONT_LOADED_PATH&quot;),</span>
+        /** Prioritizes preferred departments and alternate slot orderings. */
+<span class="fc" id="L1129">        PREFERENCE_FIRST(&quot;PREFERRED_PATH&quot;),</span>
+        /** Targets lighter early semesters before ramping up. */
+<span class="fc" id="L1131">        LIGHT_START(&quot;LIGHT_START_PATH&quot;),</span>
+        /** Mixes elective options early alongside mandatory courses. */
+<span class="fc" id="L1133">        ELECTIVE_EARLY(&quot;ELECTIVE_EARLY_PATH&quot;);</span>
+
+        /** Candidate plan identifier exposed in API results. */
+        private final String planId;
+
+<span class="fc" id="L1138">        PlanStrategy(final String planId) {</span>
+<span class="fc" id="L1139">            this.planId = planId;</span>
+<span class="fc" id="L1140">        }</span>
+    }
+
+    /** Internal state assembled while planning a request. */
+    private static final class PlanningContext {
+
+        /** Resolved target degree program. */
+        private final DegreeProgram program;
+
+        /** Minimum target credits per semester. */
+        private final int minCredits;
+
+        /** Maximum target credits per semester. */
+        private final int maxCredits;
+
+        /** Normalized course load preference. */
+        private final String courseLoad;
+
+        /** Maximum candidate plans requested. */
+        private final int maxPlans;
+
+        /** Credits already earned from passing completed courses. */
+        private int earnedCredits;
+
+        /** Sequence of academic term identifiers to plan across. */
+        private final List&lt;String&gt; terms;
+
+        /** Preferred department codes in priority order. */
+<span class="fc" id="L1168">        private final List&lt;String&gt; preferredDepartments = new ArrayList&lt;&gt;();</span>
+
+        /** Course IDs already completed or currently in progress. */
+<span class="fc" id="L1171">        private final Set&lt;String&gt; alreadyKnownIds = new HashSet&lt;&gt;();</span>
+
+        /** Course IDs explicitly excluded by request preferences. */
+<span class="fc" id="L1174">        private final Set&lt;String&gt; excludedIds = new HashSet&lt;&gt;();</span>
+
+        /** Program-required course IDs not yet completed. */
+<span class="fc" id="L1177">        private final Set&lt;String&gt; requiredIds = new LinkedHashSet&lt;&gt;();</span>
+
+        /** Required and bridge-prerequisite course IDs to schedule. */
+<span class="fc" id="L1180">        private final Set&lt;String&gt; mandatoryIds = new LinkedHashSet&lt;&gt;();</span>
+
+        /** Required course IDs blocked by missing catalog/prereqs. */
+<span class="fc" id="L1183">        private final Set&lt;String&gt; blockedRequiredIds = new LinkedHashSet&lt;&gt;();</span>
+
+        /** Eligible program elective course IDs. */
+<span class="fc" id="L1186">        private final Set&lt;String&gt; electiveIds = new LinkedHashSet&lt;&gt;();</span>
+
+        /** Catalog courses resolved for candidate scheduling. */
+<span class="fc" id="L1189">        private final Map&lt;String, Course&gt; catalogCourses =</span>
+                new LinkedHashMap&lt;&gt;();
+
+        /** Precomputed prerequisite chain depth for each course. */
+<span class="fc" id="L1193">        private Map&lt;String, Integer&gt; downstreamDepth = Collections.emptyMap();</span>
+
+        /** Initial unsatisfied constraint messages collected during setup. */
+<span class="fc" id="L1196">        private final List&lt;String&gt; unsatisfiedConstraints = new ArrayList&lt;&gt;();</span>
+
+        /** Informational planning limitations collected during setup. */
+<span class="fc" id="L1199">        private final List&lt;String&gt; limitations = new ArrayList&lt;&gt;();</span>
+
+        private PlanningContext(
+                final DegreeProgram program,
+                final int minCredits,
+                final int maxCredits,
+                final String courseLoad,
+                final int maxPlans,
+                final List&lt;String&gt; terms
+<span class="fc" id="L1208">        ) {</span>
+<span class="fc" id="L1209">            this.program = program;</span>
+<span class="fc" id="L1210">            this.minCredits = minCredits;</span>
+<span class="fc" id="L1211">            this.maxCredits = maxCredits;</span>
+<span class="fc" id="L1212">            this.courseLoad = courseLoad;</span>
+<span class="fc" id="L1213">            this.maxPlans = maxPlans;</span>
+<span class="fc" id="L1214">            this.terms = terms;</span>
+<span class="fc" id="L1215">        }</span>
+
+        private void initEarnedCredits(final int earned) {
+<span class="fc" id="L1218">            this.earnedCredits = earned;</span>
+<span class="fc" id="L1219">        }</span>
+
+        private void initDownstreamDepth(final Map&lt;String, Integer&gt; depths) {
+<span class="fc" id="L1222">            this.downstreamDepth = depths;</span>
+<span class="fc" id="L1223">        }</span>
+    }
+
+    /** Outcome of simulating one scheduling strategy. */
+    private static final class SimulationOutcome {
+
+        /** Generated candidate plan. */
+        private final CandidatePlan plan;
+
+        /** Required course IDs that could not be scheduled. */
+        private final List&lt;String&gt; unscheduledRequired;
+
+        /** Total credits scheduled across all semesters of the plan. */
+        private final int plannedCredits;
+
+        private SimulationOutcome(
+                final CandidatePlan plan,
+                final List&lt;String&gt; unscheduledRequired,
+                final int plannedCredits
+<span class="fc" id="L1242">        ) {</span>
+<span class="fc" id="L1243">            this.plan = plan;</span>
+<span class="fc" id="L1244">            this.unscheduledRequired = unscheduledRequired;</span>
+<span class="fc" id="L1245">            this.plannedCredits = plannedCredits;</span>
+<span class="fc" id="L1246">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

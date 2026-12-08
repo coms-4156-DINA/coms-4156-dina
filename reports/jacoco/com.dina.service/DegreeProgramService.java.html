@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DegreeProgramService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.service</a> &gt; <span class="el_source">DegreeProgramService.java</span></div><h1>DegreeProgramService.java</h1><pre class="source lang-java linenums">package com.dina.service;
 
+import com.dina.model.Course;
 import com.dina.model.DegreeProgram;
+import com.dina.model.DegreeRequirements;
+import com.dina.model.ElectiveCategory;
+import com.dina.model.RequirementCourse;
 import com.dina.repository.CourseRepository;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
@@ -11,6 +18,15 @@ import org.springframework.stereotype.Service;
 @Service
 public final class DegreeProgramService {
 
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude Opus 5.5] Requirements expansion (Op 6)
+    // The constant and all methods except the constructor were written
+    // with AI assistance.
+    // -------------------------------------------------------------------------
+
+    /** Name of the single elective category derived from a program. */
+    public static final String DEFAULT_ELECTIVE_CATEGORY = &quot;ELECTIVES&quot;;
+
     /** Repository for accessing degree programs. */
     private final CourseRepository courseRepository;
 
@@ -19,22 +35,70 @@ public final class DegreeProgramService {
      *
      * @param courseRepository course data repository
      */
-<span class="nc" id="L22">    public DegreeProgramService(final CourseRepository courseRepository) {</span>
-<span class="nc" id="L23">        this.courseRepository = courseRepository;</span>
-<span class="nc" id="L24">    }</span>
+<span class="fc" id="L38">    public DegreeProgramService(final CourseRepository courseRepository) {</span>
+<span class="fc" id="L39">        this.courseRepository = courseRepository;</span>
+<span class="fc" id="L40">    }</span>
 
     /**
      * Retrieves degree requirements for a given program ID and catalog year.
+     * The applicable version is the exact catalog year if present,
+     * otherwise the newest version not later than the requested year,
+     * or the newest version when no year is given.
      *
      * @param programId degree program identifier
      * @param catalogYear optional catalog year
-     * @return optional containing degree program if found
+     * @return optional containing structured requirements if found
      */
-    public Optional&lt;DegreeProgram&gt; getProgramRequirements(
+    public Optional&lt;DegreeRequirements&gt; getProgramRequirements(
             final String programId,
             final Integer catalogYear
     ) {
-<span class="nc" id="L37">        return courseRepository.findProgramById(programId, catalogYear);</span>
+<span class="fc" id="L56">        return courseRepository.findProgramById(programId, catalogYear)</span>
+<span class="fc" id="L57">                .map(this::buildRequirements);</span>
+    }
+
+    /**
+     * Expands a program's course IDs into catalog-backed requirements.
+     *
+     * @param program degree program version
+     * @return structured degree requirements
+     */
+    private DegreeRequirements buildRequirements(
+            final DegreeProgram program
+    ) {
+<span class="fc" id="L69">        final List&lt;String&gt; unresolved = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L70">        final List&lt;RequirementCourse&gt; required =</span>
+<span class="fc" id="L71">                resolveCourses(program.getRequiredCourseIds(), unresolved);</span>
+<span class="fc" id="L72">        final List&lt;RequirementCourse&gt; electives =</span>
+<span class="fc" id="L73">                resolveCourses(program.getElectiveCourseIds(), unresolved);</span>
+<span class="fc" id="L74">        final List&lt;ElectiveCategory&gt; categories = Collections.singletonList(</span>
+                new ElectiveCategory(DEFAULT_ELECTIVE_CATEGORY, electives));
+<span class="fc" id="L76">        return new DegreeRequirements(</span>
+                program, required, categories, unresolved);
+    }
+
+    /**
+     * Looks up each course ID in the catalog, collecting missing IDs.
+     *
+     * @param courseIds course IDs to resolve
+     * @param unresolved accumulator for IDs not found in the catalog
+     * @return resolved courses in input order
+     */
+    private List&lt;RequirementCourse&gt; resolveCourses(
+            final List&lt;String&gt; courseIds,
+            final List&lt;String&gt; unresolved
+    ) {
+<span class="fc" id="L91">        final List&lt;RequirementCourse&gt; resolved = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        for (final String courseId : courseIds) {</span>
+<span class="fc" id="L93">            final Optional&lt;Course&gt; course =</span>
+<span class="fc" id="L94">                    courseRepository.findCourseById(courseId);</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">            if (course.isPresent()) {</span>
+<span class="fc" id="L96">                resolved.add(new RequirementCourse(course.get()));</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">            } else if (!unresolved.contains(courseId)) {</span>
+<span class="fc" id="L98">                unresolved.add(courseId);</span>
+            }
+<span class="fc" id="L100">        }</span>
+<span class="fc" id="L101">        return resolved;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

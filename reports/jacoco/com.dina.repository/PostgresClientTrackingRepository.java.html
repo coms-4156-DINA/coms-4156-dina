@@ -1,0 +1,348 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PostgresClientTrackingRepository.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.repository</a> &gt; <span class="el_source">PostgresClientTrackingRepository.java</span></div><h1>PostgresClientTrackingRepository.java</h1><pre class="source lang-java linenums">package com.dina.repository;
+
+import com.dina.model.CandidatePlan;
+import com.dina.model.ClientInstanceSummary;
+import com.dina.model.ClientRequestEntry;
+import com.dina.model.SavedPlanEntry;
+import com.dina.model.SavedPlanRequest;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import java.sql.Types;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * PostgreSQL-backed implementation of {@link ClientTrackingRepository}.
+ */
+@Repository
+@Primary
+@ConditionalOnBean(JdbcTemplate.class)
+public final class PostgresClientTrackingRepository
+        implements ClientTrackingRepository {
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] PostgreSQL client tracking repo
+    // -------------------------------------------------------------------------
+
+    /** SQL registering or refreshing client presence metadata. */
+    private static final String SQL_TOUCH_CLIENT =
+            &quot;INSERT INTO client_instance &quot;
+            + &quot;(instance_id, client_name, client_host, &quot;
+            + &quot;first_seen_at, last_seen_at, request_count) &quot;
+            + &quot;VALUES (?, ?, ?, now(), now(), 0) &quot;
+            + &quot;ON CONFLICT (instance_id) DO UPDATE SET &quot;
+            + &quot;client_name = COALESCE(EXCLUDED.client_name, &quot;
+            + &quot;client_instance.client_name), &quot;
+            + &quot;client_host = COALESCE(EXCLUDED.client_host, &quot;
+            + &quot;client_instance.client_host), &quot;
+            + &quot;last_seen_at = now()&quot;;
+
+    /** SQL incrementing client request count atomically. */
+    private static final String SQL_UPSERT_REQUEST_COUNT =
+            &quot;INSERT INTO client_instance &quot;
+            + &quot;(instance_id, client_name, client_host, &quot;
+            + &quot;first_seen_at, last_seen_at, request_count) &quot;
+            + &quot;VALUES (?, ?, ?, now(), now(), 1) &quot;
+            + &quot;ON CONFLICT (instance_id) DO UPDATE SET &quot;
+            + &quot;client_name = COALESCE(EXCLUDED.client_name, &quot;
+            + &quot;client_instance.client_name), &quot;
+            + &quot;client_host = COALESCE(EXCLUDED.client_host, &quot;
+            + &quot;client_instance.client_host), &quot;
+            + &quot;last_seen_at = now(), &quot;
+            + &quot;request_count = client_instance.request_count + 1&quot;;
+
+    /** SQL inserting an audited request entry for a client instance. */
+    private static final String SQL_INSERT_REQUEST_LOG =
+            &quot;INSERT INTO client_request_log &quot;
+            + &quot;(instance_id, http_method, endpoint, status_code) &quot;
+            + &quot;VALUES (?, ?, ?, ?)&quot;;
+
+    /** SQL retrieving one client instance metadata row. */
+    private static final String SQL_FIND_CLIENT =
+            &quot;SELECT instance_id, client_name, client_host, &quot;
+            + &quot;first_seen_at, last_seen_at, request_count &quot;
+            + &quot;FROM client_instance WHERE instance_id = ?&quot;;
+
+    /** SQL retrieving recent request log rows for one client instance. */
+    private static final String SQL_FIND_REQUESTS =
+            &quot;SELECT http_method, endpoint, status_code, recorded_at &quot;
+            + &quot;FROM client_request_log WHERE instance_id = ? &quot;
+            + &quot;ORDER BY log_id DESC LIMIT ?&quot;;
+
+    /** SQL listing all tracked client instances newest first. */
+    private static final String SQL_LIST_CLIENTS =
+            &quot;SELECT instance_id, client_name, client_host, &quot;
+            + &quot;first_seen_at, last_seen_at, request_count &quot;
+            + &quot;FROM client_instance ORDER BY last_seen_at DESC&quot;;
+
+    /** SQL upserting a saved candidate plan scoped to a client instance. */
+    private static final String SQL_UPSERT_SAVED_PLAN =
+            &quot;INSERT INTO saved_plan &quot;
+            + &quot;(instance_id, plan_id, program_id, catalog_year, plan_payload) &quot;
+            + &quot;VALUES (?, ?, ?, ?, CAST(? AS jsonb)) &quot;
+            + &quot;ON CONFLICT (instance_id, plan_id) DO UPDATE SET &quot;
+            + &quot;program_id = EXCLUDED.program_id, &quot;
+            + &quot;catalog_year = EXCLUDED.catalog_year, &quot;
+            + &quot;plan_payload = EXCLUDED.plan_payload, &quot;
+            + &quot;created_at = now() &quot;
+            + &quot;RETURNING created_at&quot;;
+
+    /** SQL listing saved plans owned by a client instance. */
+    private static final String SQL_FIND_SAVED_PLANS =
+            &quot;SELECT instance_id, plan_id, program_id, catalog_year, &quot;
+            + &quot;plan_payload::text AS plan_json, created_at &quot;
+            + &quot;FROM saved_plan WHERE instance_id = ? &quot;
+            + &quot;ORDER BY created_at DESC, plan_entry_id DESC&quot;;
+
+    /** SQL deleting one saved plan owned by a client instance. */
+    private static final String SQL_DELETE_SAVED_PLAN =
+            &quot;DELETE FROM saved_plan WHERE instance_id = ? AND plan_id = ?&quot;;
+
+    /** Default recent request count returned per summary in list view. */
+    private static final int LIST_RECENT_LIMIT = 5;
+
+    /** JDBC template executing SQL queries. */
+    private final JdbcTemplate jdbcTemplate;
+
+    /** Transaction template for atomic client tracking updates. */
+    private final TransactionTemplate transactionTemplate;
+
+    /** Jackson mapper serializing plan JSON payloads. */
+    private final ObjectMapper objectMapper;
+
+    /**
+     * Constructs PostgresClientTrackingRepository.
+     *
+     * @param jdbcTemplate active PostgreSQL JDBC template
+     * @param transactionTemplate programmatic transaction template
+     * @param objectMapper Jackson JSON mapper
+     */
+    @SuppressFBWarnings(
+            value = &quot;EI_EXPOSE_REP2&quot;,
+            justification = &quot;Spring-managed singleton beans&quot;
+    )
+    public PostgresClientTrackingRepository(
+            final JdbcTemplate jdbcTemplate,
+            final TransactionTemplate transactionTemplate,
+            final ObjectMapper objectMapper
+<span class="fc" id="L136">    ) {</span>
+<span class="fc" id="L137">        this.jdbcTemplate = jdbcTemplate;</span>
+<span class="fc" id="L138">        this.transactionTemplate = transactionTemplate;</span>
+<span class="fc" id="L139">        this.objectMapper = objectMapper;</span>
+<span class="fc" id="L140">    }</span>
+
+    @Override
+    public void touchClient(
+            final String instanceId,
+            final String clientName,
+            final String clientHost
+    ) {
+<span class="fc bfc" id="L148" title="All 4 branches covered.">        if (instanceId == null || instanceId.isBlank()) {</span>
+<span class="fc" id="L149">            return;</span>
+        }
+<span class="fc" id="L151">        jdbcTemplate.update(SQL_TOUCH_CLIENT, ps -&gt; {</span>
+<span class="fc" id="L152">            ps.setString(1, instanceId);</span>
+<span class="fc" id="L153">            ps.setObject(2, blankToNull(clientName), Types.VARCHAR);</span>
+<span class="fc" id="L154">            ps.setObject(3, blankToNull(clientHost), Types.VARCHAR);</span>
+<span class="fc" id="L155">        });</span>
+<span class="fc" id="L156">    }</span>
+
+    @Override
+    public void recordRequest(
+            final String instanceId,
+            final String clientName,
+            final String clientHost,
+            final String method,
+            final String endpoint,
+            final int statusCode
+    ) {
+<span class="fc bfc" id="L167" title="All 4 branches covered.">        if (instanceId == null || instanceId.isBlank()) {</span>
+<span class="fc" id="L168">            return;</span>
+        }
+<span class="fc" id="L170">        transactionTemplate.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L171">            jdbcTemplate.update(SQL_UPSERT_REQUEST_COUNT, ps -&gt; {</span>
+<span class="fc" id="L172">                ps.setString(1, instanceId);</span>
+<span class="fc" id="L173">                ps.setObject(2, blankToNull(clientName), Types.VARCHAR);</span>
+<span class="fc" id="L174">                ps.setObject(3, blankToNull(clientHost), Types.VARCHAR);</span>
+<span class="fc" id="L175">            });</span>
+<span class="fc" id="L176">            jdbcTemplate.update(</span>
+                    SQL_INSERT_REQUEST_LOG,
+<span class="fc" id="L178">                    instanceId, method, endpoint, statusCode);</span>
+<span class="fc" id="L179">        });</span>
+<span class="fc" id="L180">    }</span>
+
+    @Override
+    public Optional&lt;ClientInstanceSummary&gt; getClientActivity(
+            final String instanceId,
+            final int limit
+    ) {
+<span class="fc bfc" id="L187" title="All 4 branches covered.">        if (instanceId == null || instanceId.isBlank()) {</span>
+<span class="fc" id="L188">            return Optional.empty();</span>
+        }
+<span class="fc" id="L190">        final int effectiveLimit = Math.max(0, limit);</span>
+<span class="fc" id="L191">        final List&lt;ClientInstanceSummary&gt; rows = jdbcTemplate.query(</span>
+                SQL_FIND_CLIENT,
+<span class="fc" id="L193">                ps -&gt; ps.setString(1, instanceId),</span>
+                (rs, rowNum) -&gt; {
+<span class="fc" id="L195">                    final List&lt;ClientRequestEntry&gt; recent =</span>
+<span class="fc" id="L196">                            fetchRecentRequests(instanceId, effectiveLimit);</span>
+<span class="fc" id="L197">                    return new ClientInstanceSummary(</span>
+<span class="fc" id="L198">                            rs.getString(&quot;instance_id&quot;),</span>
+<span class="fc" id="L199">                            rs.getString(&quot;client_name&quot;),</span>
+<span class="fc" id="L200">                            rs.getString(&quot;client_host&quot;),</span>
+<span class="fc" id="L201">                            formatTimestamp(rs.getObject(</span>
+                                    &quot;first_seen_at&quot;, OffsetDateTime.class)),
+<span class="fc" id="L203">                            formatTimestamp(rs.getObject(</span>
+                                    &quot;last_seen_at&quot;, OffsetDateTime.class)),
+<span class="fc" id="L205">                            rs.getInt(&quot;request_count&quot;),</span>
+                            recent);
+                });
+<span class="fc bfc" id="L208" title="All 2 branches covered.">        return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));</span>
+    }
+
+    @Override
+    public List&lt;ClientInstanceSummary&gt; listClientInstances() {
+<span class="nc" id="L213">        return jdbcTemplate.query(</span>
+                SQL_LIST_CLIENTS,
+                (rs, rowNum) -&gt; {
+<span class="nc" id="L216">                    final String id = rs.getString(&quot;instance_id&quot;);</span>
+<span class="nc" id="L217">                    final List&lt;ClientRequestEntry&gt; recent =</span>
+<span class="nc" id="L218">                            fetchRecentRequests(id, LIST_RECENT_LIMIT);</span>
+<span class="nc" id="L219">                    return new ClientInstanceSummary(</span>
+                            id,
+<span class="nc" id="L221">                            rs.getString(&quot;client_name&quot;),</span>
+<span class="nc" id="L222">                            rs.getString(&quot;client_host&quot;),</span>
+<span class="nc" id="L223">                            formatTimestamp(rs.getObject(</span>
+                                    &quot;first_seen_at&quot;, OffsetDateTime.class)),
+<span class="nc" id="L225">                            formatTimestamp(rs.getObject(</span>
+                                    &quot;last_seen_at&quot;, OffsetDateTime.class)),
+<span class="nc" id="L227">                            rs.getInt(&quot;request_count&quot;),</span>
+                            recent);
+                });
+    }
+
+    @Override
+    public SavedPlanEntry savePlan(
+            final String instanceId,
+            final SavedPlanRequest request
+    ) {
+<span class="fc" id="L237">        final CandidatePlan copy = SavedPlanRequest.copyPlan(request.getPlan());</span>
+<span class="fc" id="L238">        final String normProgram =</span>
+<span class="fc" id="L239">                request.getProgramId().trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L240">        final String json = toJson(copy);</span>
+<span class="fc" id="L241">        final String createdAt = transactionTemplate.execute(status -&gt; {</span>
+<span class="fc" id="L242">            touchClient(instanceId, null, null);</span>
+<span class="fc" id="L243">            final List&lt;OffsetDateTime&gt; timestamps = jdbcTemplate.query(</span>
+                    SQL_UPSERT_SAVED_PLAN,
+                    ps -&gt; {
+<span class="fc" id="L246">                        ps.setString(1, instanceId);</span>
+<span class="fc" id="L247">                        ps.setString(2, copy.getPlanId());</span>
+<span class="fc" id="L248">                        ps.setString(3, normProgram);</span>
+<span class="fc" id="L249">                        ps.setObject(</span>
+<span class="fc" id="L250">                                4, request.getCatalogYear(), Types.INTEGER);</span>
+<span class="fc" id="L251">                        ps.setString(5, json);</span>
+<span class="fc" id="L252">                    },</span>
+<span class="fc" id="L253">                    (rs, rowNum) -&gt; rs.getObject(</span>
+                            &quot;created_at&quot;, OffsetDateTime.class));
+<span class="pc bpc" id="L255" title="1 of 2 branches missed.">            return timestamps.isEmpty()</span>
+<span class="pc" id="L256">                    ? &quot;&quot; : formatTimestamp(timestamps.get(0));</span>
+        });
+<span class="fc" id="L258">        return new SavedPlanEntry(</span>
+<span class="fc" id="L259">                instanceId, copy.getPlanId(), normProgram,</span>
+<span class="fc" id="L260">                request.getCatalogYear(), copy, createdAt);</span>
+    }
+
+    @Override
+    public List&lt;SavedPlanEntry&gt; getSavedPlans(final String instanceId) {
+<span class="fc bfc" id="L265" title="All 4 branches covered.">        if (instanceId == null || instanceId.isBlank()) {</span>
+<span class="fc" id="L266">            return List.of();</span>
+        }
+<span class="fc" id="L268">        return jdbcTemplate.query(</span>
+                SQL_FIND_SAVED_PLANS,
+<span class="fc" id="L270">                ps -&gt; ps.setString(1, instanceId),</span>
+                (rs, rowNum) -&gt; {
+<span class="fc" id="L272">                    final Integer yearObj = rs.getObject(</span>
+                            &quot;catalog_year&quot;, Integer.class);
+<span class="fc" id="L274">                    final CandidatePlan plan =</span>
+<span class="fc" id="L275">                            fromJson(rs.getString(&quot;plan_json&quot;));</span>
+<span class="fc" id="L276">                    return new SavedPlanEntry(</span>
+<span class="fc" id="L277">                            rs.getString(&quot;instance_id&quot;),</span>
+<span class="fc" id="L278">                            rs.getString(&quot;plan_id&quot;),</span>
+<span class="fc" id="L279">                            rs.getString(&quot;program_id&quot;),</span>
+                            yearObj,
+                            plan,
+<span class="fc" id="L282">                            formatTimestamp(rs.getObject(</span>
+                                    &quot;created_at&quot;, OffsetDateTime.class)));
+                });
+    }
+
+    @Override
+    public boolean deleteSavedPlan(
+            final String instanceId,
+            final String planId
+    ) {
+<span class="fc bfc" id="L292" title="All 4 branches covered.">        if (instanceId == null || planId == null) {</span>
+<span class="fc" id="L293">            return false;</span>
+        }
+<span class="fc" id="L295">        final Boolean removed = transactionTemplate.execute(status -&gt;</span>
+<span class="pc bpc" id="L296" title="1 of 2 branches missed.">                jdbcTemplate.update(</span>
+                        SQL_DELETE_SAVED_PLAN, instanceId, planId) &gt; 0);
+<span class="fc" id="L298">        return Boolean.TRUE.equals(removed);</span>
+    }
+
+    private List&lt;ClientRequestEntry&gt; fetchRecentRequests(
+            final String instanceId,
+            final int limit
+    ) {
+<span class="pc bpc" id="L305" title="1 of 2 branches missed.">        if (limit &lt;= 0) {</span>
+<span class="nc" id="L306">            return List.of();</span>
+        }
+<span class="fc" id="L308">        return jdbcTemplate.query(</span>
+                SQL_FIND_REQUESTS,
+                ps -&gt; {
+<span class="fc" id="L311">                    ps.setString(1, instanceId);</span>
+<span class="fc" id="L312">                    ps.setInt(2, limit);</span>
+<span class="fc" id="L313">                },</span>
+<span class="fc" id="L314">                (rs, rowNum) -&gt; new ClientRequestEntry(</span>
+<span class="fc" id="L315">                        rs.getString(&quot;http_method&quot;),</span>
+<span class="fc" id="L316">                        rs.getString(&quot;endpoint&quot;),</span>
+<span class="fc" id="L317">                        rs.getInt(&quot;status_code&quot;),</span>
+<span class="fc" id="L318">                        formatTimestamp(rs.getObject(</span>
+                                &quot;recorded_at&quot;, OffsetDateTime.class))));
+    }
+
+    private String blankToNull(final String val) {
+<span class="pc bpc" id="L323" title="1 of 4 branches missed.">        return (val == null || val.isBlank()) ? null : val.trim();</span>
+    }
+
+    private String formatTimestamp(final OffsetDateTime dt) {
+<span class="pc bpc" id="L327" title="1 of 2 branches missed.">        return dt == null ? &quot;&quot; : dt.toInstant().toString();</span>
+    }
+
+    private String toJson(final CandidatePlan plan) {
+        try {
+<span class="fc" id="L332">            return objectMapper.writeValueAsString(plan);</span>
+<span class="fc" id="L333">        } catch (final JsonProcessingException e) {</span>
+<span class="fc" id="L334">            throw new IllegalStateException(</span>
+                    &quot;Unable to serialize CandidatePlan JSON&quot;, e);
+        }
+    }
+
+    private CandidatePlan fromJson(final String rawJson) {
+        try {
+<span class="fc" id="L341">            return objectMapper.readValue(rawJson, CandidatePlan.class);</span>
+<span class="nc" id="L342">        } catch (final JsonProcessingException e) {</span>
+<span class="nc" id="L343">            throw new IllegalStateException(</span>
+                    &quot;Unable to deserialize CandidatePlan JSON&quot;, e);
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

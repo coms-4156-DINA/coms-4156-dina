@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CandidatePlan.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.model</a> &gt; <span class="el_source">CandidatePlan.java</span></div><h1>CandidatePlan.java</h1><pre class="source lang-java linenums">package com.dina.model;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+// a multi-semester academic plan with ordered list of semesters.
+public final class CandidatePlan {
+
+    /** id to refer to plan in results. */
+    private String planId;
+
+    /** the semesters in chronological order. */
+<span class="fc" id="L14">    private List&lt;PlanSemester&gt; semesters = new ArrayList&lt;&gt;();</span>
+
+    /** default constructor for deserialization. */
+<span class="fc" id="L17">    public CandidatePlan() {</span>
+<span class="fc" id="L18">    }</span>
+
+    /**
+     * constructs a CandidatePlan.
+     *
+     * @param planId plan identifier
+     * @param semesters semesters in chronological order
+     */
+    public CandidatePlan(
+            final String planId,
+            final List&lt;PlanSemester&gt; semesters
+<span class="fc" id="L29">    ) {</span>
+<span class="fc" id="L30">        this.planId = planId;</span>
+<span class="fc" id="L31">        setSemesters(semesters);</span>
+<span class="fc" id="L32">    }</span>
+
+    /**
+     * gets the plan ID.
+     *
+     * @return plan ID
+     */
+    public String getPlanId() {
+<span class="fc" id="L40">        return planId;</span>
+    }
+
+    /**
+     * sets the plan ID.
+     *
+     * @param planId plan ID
+     */
+    public void setPlanId(final String planId) {
+<span class="fc" id="L49">        this.planId = planId;</span>
+<span class="fc" id="L50">    }</span>
+
+    /**
+     * gets the semesters in chronological order.
+     *
+     * @return semesters
+     */
+    public List&lt;PlanSemester&gt; getSemesters() {
+<span class="fc" id="L58">        return Collections.unmodifiableList(semesters);</span>
+    }
+
+    /**
+     * sets the semesters in chronological order.
+     *
+     * @param semesters semesters
+     */
+    public void setSemesters(final List&lt;PlanSemester&gt; semesters) {
+<span class="fc bfc" id="L67" title="All 2 branches covered.">        this.semesters = (semesters == null)</span>
+<span class="fc" id="L68">                ? new ArrayList&lt;&gt;() : new ArrayList&lt;&gt;(semesters);</span>
+<span class="fc" id="L69">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

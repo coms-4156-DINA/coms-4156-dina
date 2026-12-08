@@ -72,7 +72,7 @@ public final class PlanValidationService {
             if (courseId == null || courseId.isBlank()) {
                 continue;
             }
-            final String normId = courseId.trim().toUpperCase();
+            final String normId = courseId.trim().toUpperCase(Locale.ROOT);
 
             // Duplicate within proposed plan check
             if (!seenIds.add(normId)) {
@@ -114,7 +114,7 @@ public final class PlanValidationService {
         }
 
         // Credit limit check
-        // TODO Check for minimum credit (full time/part time)
+        // Future work: enforce a minimum-credit (full-time/part-time) policy
         if (totalCredits > MAX_CREDITS_PER_SEMESTER) {
             issues.add(new ValidationIssue(
                     "CREDIT_LIMIT_EXCEEDED", null, null,
@@ -181,12 +181,12 @@ public final class PlanValidationService {
         if (targetTerm == null || targetTerm.isBlank()) {
             return;
         }
-        final String upperTerm = targetTerm.toUpperCase();
+        final String upperTerm = targetTerm.toUpperCase(Locale.ROOT);
         boolean offered = false;
-        // TODO determine whether to check the year as well
-        // Should we allow planning of past semesters?
+        // Future work: validate the catalog year as well; planning of
+        // past semesters is currently permitted.
         for (final String sem : course.getSemestersOffered()) {
-            if (upperTerm.contains(sem.toUpperCase())) {
+            if (upperTerm.contains(sem.toUpperCase(Locale.ROOT))) {
                 offered = true;
                 break;
             }
@@ -206,7 +206,7 @@ public final class PlanValidationService {
             final List<ValidationIssue> issues
     ) {
         for (final String prereq : course.getPrerequisites()) {
-            final String normPrereq = prereq.trim().toUpperCase();
+            final String normPrereq = prereq.trim().toUpperCase(Locale.ROOT);
             if (!completedIds.contains(normPrereq)) {
                 issues.add(new ValidationIssue(
                         "UNMET_PREREQUISITE", course.getCourseId(), normPrereq,
@@ -301,4 +301,5 @@ public final class PlanValidationService {
     }
 }
 
-// TODO MUTUALLY_EXCLUSIVE (Courses that can't be taken together)
+// Future work: MUTUALLY_EXCLUSIVE validation (courses that cannot be
+// taken together)

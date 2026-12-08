@@ -664,4 +664,35 @@ public final class PlanValidationServiceTest {
                 "CREDIT_LIMIT_EXCEEDED",
                 "TIME_CONFLICT"), issueTypes(result));
     }
+
+    /**
+     * Tests touching meeting boundaries do not conflict while case-insensitive
+     * day codes with overlapping intervals trigger TIME_CONFLICT, and empty
+     * course lists trigger EMPTY_SCHEDULE.
+     */
+    @Test
+    public void testTimeBoundaryAndCaseInsensitiveDaysAndEmptyList() {
+        final ScheduleValidationResult emptyRes = service.validateSchedule(
+                request(Collections.emptyList(), "FALL2026"));
+        assertFalse(emptyRes.isValid());
+        assertEquals(List.of("EMPTY_SCHEDULE"), issueTypes(emptyRes));
+
+        when(courseRepository.findCourseById("C_AM")).thenReturn(
+                Optional.of(course("C_AM", 3, Collections.emptyList(),
+                        "FALL", "MW 10:10-11:25")));
+        when(courseRepository.findCourseById("C_TOUCH")).thenReturn(
+                Optional.of(course("C_TOUCH", 3, Collections.emptyList(),
+                        "FALL", "MW 11:25-12:40")));
+        when(courseRepository.findCourseById("C_LOWER")).thenReturn(
+                Optional.of(course("C_LOWER", 3, Collections.emptyList(),
+                        "FALL", "mw 10:15-11:00")));
+
+        final ScheduleValidationResult touching = service.validateSchedule(
+                request(Arrays.asList("C_AM", "C_TOUCH"), "FALL2026"));
+        assertTrue(touching.isValid());
+
+        final ScheduleValidationResult lowerOverlap = service.validateSchedule(
+                request(Arrays.asList("C_AM", "C_LOWER"), "FALL2026"));
+        assertEquals(List.of("TIME_CONFLICT"), issueTypes(lowerOverlap));
+    }
 }

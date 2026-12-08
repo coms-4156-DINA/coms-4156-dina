@@ -1,11 +1,74 @@
-# Operations 4, 5 & 6 Equivalence Partitions & Boundary Test Mapping
+# Complete Equivalence Partitions, Boundary Values & Test Reuse Matrix
 
-This document specifies the input equivalence partitions, boundary values (`below`, `at`, `above`), and test mappings for **Operation 4 (`POST /plans/generate`)** at both the unit (`PlanGenerationService`) and API (`PlanController` / `PlanGenerationIntegrationTest`) levels (sections 1–2), and for **Operation 5 (`POST /plans/compare`)** at both the unit (`PlanComparisonService`) and API (`PlanController` / Postman) levels (sections 3–4), and for **Operation 6 (`GET /programs/{programId}/requirements`)** at both the unit (`AcademicDataStore` version selection / `DegreeProgramService`) and API (`ProgramController` / Postman) levels (sections 5–6).
+This document specifies input equivalence partitions, boundary values (`below`, `at`, `above`), expected outcomes, and mapped unit/API/integration/Postman tests across **all six core operations (Operations 1–6)** and the **Multi-Instance Client Workspace endpoints (`/clients`, `/plans/saved`)**, plus the **Test Reuse Matrix** documenting how mock-based tests are re-executed against the real `AcademicDataStore` and live PostgreSQL (`PostgresCourseRepository` / `PostgresClientTrackingRepository`).
 
 ---
 
-## 1. Unit-Level Equivalence Partitions (`PlanGenerationService`)
+## 1. Operation 1 — Search & Retrieve Courses (`CourseService`, `GET /courses`, `GET /courses/{courseId}`)
 
+### 1.1 Unit Partitions (`CourseService`)
+| Input / Parameter | Partition / Condition | Boundary / Representative Values | Expected Outcome | Mapped Test Method(s) |
+| :--- | :--- | :--- | :--- | :--- |
+| `department` | Null, blank, or case-insensitive filter | `null`, `"coms"`, `"COMS"` | Matches exact dept or skips filter | `CourseServiceTest#testSearchCoursesWithSeededCatalog`, `ServiceClassAndInternalIntegrationTest#testCourseSearchAndRequirementsRealCatalogReuse` |
+| `level` | Below/at zero invalid boundary vs min valid boundary | `-1` (below), `0` (at), `1` (above zero / min valid), `4000` | Rejects `<= 0` with `IllegalArgumentException` (0 repo calls); valid queries repo | `CourseServiceTest#testSearchCoursesInvalidLevel`, `CourseServiceTest#testSearchCoursesNumericBoundaries`, `CourseServiceTest#testSearchCoursesWithSeededCatalog` |
+| `credits` | Below/at zero invalid boundary vs min valid boundary | `0` (at invalid), `-3` (below), `1` (min valid), `3` | Rejects `<= 0` with `IllegalArgumentException` (0 repo calls); valid queries repo | `CourseServiceTest#testSearchCoursesInvalidCredits`, `CourseServiceTest#testSearchCoursesNumericBoundaries` |
+| `term`, `keyword` | Null vs matching substring across ID/title/description | `"FALL"`, `"FALL2026"`, `"software"` | Sorted deterministically by `courseId` ascending | `CourseServiceTest#testSearchCoursesSortedById`, `CourseServiceTest#testSearchCoursesWithSeededCatalog` |
+| `courseId` | Present (any case), missing, null | `"COMSW4156"`, `"comsw4156"`, `"NON_EXISTENT"`, `null` | `Optional<Course>` present or empty | `CourseServiceTest#testGetCourseByIdFound`, `CourseServiceTest#testGetCourseByIdNotFound`, `AcademicDataStoreTest#testFindCourseById` |
+
+### 1.2 API Partitions (`GET /courses`, `GET /courses/{courseId}`)
+| Endpoint & Scenario | Partition / Boundary Tested | Expected HTTP Status & Body | Mapped Test Method(s) |
+| :--- | :--- | :--- | :--- |
+| `GET /courses` (no filters) | Empty query string | `200 OK`; full sorted catalog array | `CourseControllerTest#testGetCourses`, Postman #1 |
+| `GET /courses` (valid filters) | `department=COMS&level=4000&keyword=software` | `200 OK`; filtered courses | `CourseControllerTest#testGetCoursesWithFilters`, `ServiceClassAndInternalIntegrationTest#testFullHttpPipelineAndSimultaneousInMemoryClients`, Postman #2 |
+| `GET /courses` (invalid bounds / non-numeric) | `level=0`, `level=-1`, `level=abc` | `400 Bad Request` | `CourseControllerTest#testGetCoursesInvalidFilter`, `CourseControllerTest#testGetCoursesNonNumericLevel` |
+| `GET /courses/{courseId}` (found / missing) | `"COMSW4156"` vs `"COMSW9999"` | `200 OK` vs `404 Not Found` | `CourseControllerTest#testGetCourseByIdFound`, `CourseControllerTest#testGetCourseByIdNotFound`, Postman #3, #4 |
+
+---
+
+## 2. Operation 2 — Validate Semester Schedule (`PlanValidationService`, `POST /plans/validate`)
+
+### 2.1 Unit Partitions (`PlanValidationService`)
+| Input / Parameter | Partition / Condition | Boundary / Representative Values | Expected Outcome | Mapped Test Method(s) |
+| :--- | :--- | :--- | :--- | :--- |
+| `request` / `courseIds` | Null request or empty course list | `null`, `[]` | `valid=false`, `EMPTY_SCHEDULE` | `PlanValidationServiceTest#testEmptyScheduleRequest`, `PlanValidationServiceTest#testTimeBoundaryAndCaseInsensitiveDaysAndEmptyList` |
+| `courseIds` elements | Null/blank strings, duplicates, unknown ID | `null`, `" "`, `["COMSW1004","COMSW1004"]`, `"COMSW9999"` | Skips blanks; flags `DUPLICATE_COURSE` / `UNKNOWN_COURSE` without aborting remaining checks | `PlanValidationServiceTest#testNullAndBlankCourseIdsSkipped`, `testDuplicateCourse`, `testUnknownCourseDoesNotStopValidation` |
+| `completedCourses` | Passing grade vs failed/withdrawn grade vs duplicate retake | `"A"`, `"B"` vs `"F"` | Passing satisfies prereqs & flags `ALREADY_COMPLETED`; `"F"` does NOT satisfy prereqs & allows retake | `PlanValidationServiceTest#testValidPlan`, `testAlreadyCompletedCourse`, `testFailedCoursesDoNotSatisfyPrerequisites` |
+| `currentEnrollment` | Prerequisite currently in progress | `currentEnrollment=["COMSW1004"]` | Satisfies prereq for `COMSW3134` | `PlanValidationServiceTest#testPrerequisiteSatisfiedByCurrentEnrollment` |
+| `targetTerm` | Null/blank vs matching vs unoffered term | `null`, `"FALL2026"` (`FALL` vs `SPRING`-only) | Null skips check; mismatch flags `TERM_UNAVAILABLE` | `PlanValidationServiceTest#testNullTargetTermSkipsTermCheck`, `PlanValidationServiceTest#testTermUnavailable` |
+| Total semester credits | Within limit (`<= 18`), exact max (`18`), above max (`19+`) | `17` (below), `18` (at), `19`/`20` (above) | `<= 18` allowed; `> 18` flags `CREDIT_LIMIT_EXCEEDED` | `PlanValidationServiceTest#testCreditLimitBoundaryAllowed`, `PlanValidationServiceTest#testCreditLimitExceeded` |
+| `meetingTimes` | Disjoint days, adjacent touching (`11:25`), 1-digit hour (`9:00`), case-insensitive days (`mw`), malformed matching (`TBA` vs `tba`, `MW TBA-10:15`), mismatched malformed (`TBA` vs `TBD`), reversed range (`14:00-12:00`) | Touching=`10:10-11:25` & `11:25-12:40`, `9:00-10:15` vs `10:00-11:00`, `"TBA"` vs `" tba "` | Touching/different-day/reversed/mismatched -> no conflict; overlaps & matching malformed -> `TIME_CONFLICT` | `PlanValidationServiceTest#testTimeBoundaryAndCaseInsensitiveDaysAndEmptyList`, `testOneDigitHourOverlap`, `testSingleTokenMalformedTimesConflict`, `testReversedTimeRangeDoesNotConflict`, `testIdenticalMalformedMeetingTimesConflict`, `testDifferentMalformedMeetingTimesDoNotConflict` |
+
+### 2.2 API Partitions (`POST /plans/validate`)
+| Endpoint & Scenario | Partition / Boundary Tested | Expected HTTP Status & Body | Mapped Test Method(s) |
+| :--- | :--- | :--- | :--- |
+| `POST /plans/validate` (valid) | Satisfied prereq, offered term, `<= 18` credits | `200 OK`, `valid: true`, `issues: []` | `PlanControllerTest#testValidatePost`, Postman #5 |
+| `POST /plans/validate` (violations / failed prereq) | Time conflict, unmet prereq, failed prior `grade: "F"` | `200 OK`, `valid: false`, typed `issues` list | `PlanControllerTest#testValidatePostReturnsIssues`, `ServiceClassAndInternalIntegrationTest#testFullHttpPipelineAndSimultaneousInMemoryClients`, Postman #6, #22 |
+| `POST /plans/validate` (malformed JSON / unsupported `GET`) | Broken JSON body; `GET /plans/validate` | `400 Bad Request`; `405 Method Not Allowed` | `PlanControllerTest#testValidatePostMalformedJson`, `PlanControllerTest#testValidateGetNotSupported` |
+
+---
+
+## 3. Operation 3 — Degree Progress Audit (`DegreeAuditService`, `POST /degree-audit`)
+
+### 3.1 Unit Partitions (`DegreeAuditService`)
+| Input / Parameter | Partition / Condition | Boundary / Representative Values | Expected Outcome | Mapped Test Method(s) |
+| :--- | :--- | :--- | :--- | :--- |
+| `request` / `programId` | Null request, null `programId`, unknown program | `null`, `CIVIL_ENG` | Throws `IllegalArgumentException` | `DegreeAuditServiceTest#testAuditNullValidationAndCatalogCreditFallback`, `testAuditUnknownProgram` |
+| `completedCourses` grades | Passing above min (`A`), below program min (`C` < `B-`), explicit fail (`F`), unrecognized (`Z` with vs without min grade), `credits <= 0` fallback | `"A"`, `"C"` (min `B-`), `"F"`, `"Z"`, `credits=0` | Only passing grades >= min count; `credits <= 0` resolves from course catalog; unrecognized passes only if program has no min | `DegreeAuditServiceTest#testAuditCompleteDegree`, `testAuditGradeBelowProgramMinimum`, `testAuditFailingGradeIgnored`, `testAuditGarbageGradeFailsWithMinimum`, `testAuditGarbageGradePassesWithoutMinimum`, `testAuditNullValidationAndCatalogCreditFallback` |
+| Retakes & duplicates | Fail after pass, pass after fail, identical duplicate entry | `["A", "C"]`, `["C", "A"]`, `["A", "A"]` | Earlier pass preserved; retake pass succeeds; no double-counted credits | `DegreeAuditServiceTest#testAuditRetakeKeepsEarlierPass`, `testAuditRetakeImprovementCounts`, `testAuditDuplicatePassingCourseNoDoubleCount` |
+| `inProgressCourses` & electives | Core in progress vs core complete with credit deficit | `inProgress=["COMSW4118"]`, `elective=["COMSW4118"]` | Tagged `(IN PROGRESS)`, omitted from `coursesStillNeeded`; reports elective deficit & options | `DegreeAuditServiceTest#testAuditInProgressCourseTaggedAndExcluded`, `testAuditElectiveTracking` |
+
+### 3.2 API Partitions (`POST /degree-audit`)
+| Endpoint & Scenario | Partition / Boundary Tested | Expected HTTP Status & Body | Mapped Test Method(s) |
+| :--- | :--- | :--- | :--- |
+| `POST /degree-audit` (valid) | Known `CS_MS` + transcript | `200 OK` with `creditsEarned`, `requirements` | `DegreeAuditControllerTest#testAuditPostSuccess`, Postman #7 |
+| `POST /degree-audit` (null / blank `programId`) | `programId=null`, `"   "` | `400 Bad Request` | `DegreeAuditControllerTest#testAuditPostNullProgramId`, `testAuditPostBlankProgramId` |
+| `POST /degree-audit` (unknown program) | `programId="UNKNOWN"` | `404 Not Found` | `DegreeAuditControllerTest#testAuditPostUnknownProgramId`, Postman #23 |
+
+---
+
+## 4. Operation 4 — Generate Valid Semester Plans (`PlanGenerationService`, `POST /plans/generate`)
+
+### 4.1 Unit-Level Equivalence Partitions (`PlanGenerationService`)
 | Input / Parameter | Partition / Condition | Boundary / Representative Values | Expected Outcome | Mapped Test Method(s) |
 | :--- | :--- | :--- | :--- | :--- |
 | `request` | Null request object | `null` | Throws `IllegalArgumentException` | `PlanGenerationServiceTest#testProgramAndCatalogYearValidationPartitions` |
@@ -32,10 +95,7 @@ This document specifies the input equivalence partitions, boundary values (`belo
 | `inProgressCourses` & `excludedCourses` | In-progress / excluded required / excluded prereq | `inProgress=["C4"]`, `excluded=["EXCLUDED_REQ", "EXCL_PRE"]` | Skips in-progress; explains blocked required courses | `PlanGenerationServiceTest#testTranscriptGradeRulesRetakesAndInProgress`, `PlanGenerationServiceTest#testMissingOrExcludedPrerequisiteBlocksRequiredCourse` |
 | Schedule / Graph Constraints | Overlapping times, adjacent/different days, unparseable strings, cycles, missing catalog courses | `MW 9:00-10:15` vs `W 10:00-11:00`, `MW 10:15-11:30`, `TBA`, `P1<->P2` | Separates conflicting courses; terminates cycles safely with explanations | `PlanGenerationServiceTest#testTimeConflictAvoidanceAndNonOverlappingSchedules`, `PlanGenerationServiceTest#testUnparseableMeetingTimeFallback`, `PlanGenerationServiceTest#testUnschedulableEdgeCasesAndAlreadyCompletedDegree` |
 
----
-
-## 2. API-Level Equivalence Partitions (`POST /plans/generate`)
-
+### 4.2 API-Level Equivalence Partitions (`POST /plans/generate`)
 | Endpoint & Scenario | Partition / Boundary Tested | Expected HTTP Status & Body | Mapped Test Method(s) |
 | :--- | :--- | :--- | :--- |
 | `POST /plans/generate` (valid request) | Valid `CS_BS` / `CS_MS` payload with completed courses, credit bounds, preferences, `maxPlans` | `200 OK`; JSON contains `programId`, `catalogYear`, `degreeCompletable`, non-empty `plans` in `CandidatePlan`/`PlanSemester` format, and constraint explanations | `PlanControllerTest#testGeneratePostSuccessAndPayloadForwarding`, `PlanGenerationIntegrationTest#testHttpEndToEndPipelineAndApiBoundaries`, Postman #11, #13 |
@@ -45,74 +105,65 @@ This document specifies the input equivalence partitions, boundary values (`belo
 
 ---
 
-## 3. Unit-Level Equivalence Partitions (`PlanComparisonService`)
+## 5. Operation 5 — Compare Alternative Plans (`PlanComparisonService`, `POST /plans/compare`)
 
+### 5.1 Unit-Level Equivalence Partitions (`PlanComparisonService`)
 | Input / Parameter | Partition / Condition | Boundary / Representative Values | Expected Outcome | Mapped Test Method(s) |
 | :--- | :--- | :--- | :--- | :--- |
-| `criteria` | Null or empty (defaults to all three) | `null`, `[]` | Ranks `REQUIREMENTS_SATISFIED`, `CREDIT_BALANCE`, `CONFLICTS`, in that order | `PlanComparisonServiceTest#testComparePlansDefaultCriteria` (`null`), `PlanComparisonServiceTest#testComparePlansEmptyCriteriaAndEmptyPlan` (`[]`), Postman #16 (omitted) |
-| `criteria` | Supported names in any case or with whitespace | `" credit_balance"`, `"Requirements_Satisfied"`, `" conflicts "` | Trimmed and upper-cased; only requested criteria ranked, in request order | `PlanComparisonServiceTest#testComparePlansRequestedCriteria`, `PlanComparisonServiceTest#testIsSupportedCriterion` |
+| `criteria` | Null or empty (defaults to all three) | `null`, `[]` | Ranks `REQUIREMENTS_SATISFIED`, `CREDIT_BALANCE`, `CONFLICTS`, in that order | `PlanComparisonServiceTest#testComparePlansDefaultCriteria` (`null`), `testComparePlansEmptyCriteriaAndEmptyPlan` (`[]`), Postman #16 |
+| `criteria` | Supported names in any case or with whitespace | `" credit_balance"`, `"Requirements_Satisfied"`, `" conflicts "` | Trimmed and upper-cased; only requested criteria ranked, in request order | `PlanComparisonServiceTest#testComparePlansRequestedCriteria`, `testIsSupportedCriterion` |
 | `criteria` (name check) | Unsupported or null name | `"COST"`, `null` | `isSupportedCriterion` returns `false` | `PlanComparisonServiceTest#testIsSupportedCriterion` |
-| `planId` | Present and non-blank | `"SPLIT"`, `"EVEN"` | ID echoed back unchanged | `PlanComparisonServiceTest#testComparePlansDefaultCriteria` |
-| `planId` | Null or blank (defaults to `PLAN_<position>`) | `null`, `" "` | Named by 1-based position (`PLAN_1`, `PLAN_2`) | `PlanComparisonServiceTest#testComparePlansDefaultCriteria`, `PlanComparisonServiceTest#testComparePlansRequestedCriteria` |
-| `semesters` | Multi-semester plan (carry-forward) | 2 semesters (`FALL2026` -> `SPRING2027`) | Semester *n* treats transcript + semesters `1..n-1` (grade `A`, credits `0`) as completed | `PlanComparisonServiceTest#testComparePlansDefaultCriteria` |
-| `semesters` | Empty plan | `[]` (0 semesters) | `totalCredits = 0`, `creditSpread = 0`, feasible, audited on transcript only | `PlanComparisonServiceTest#testComparePlansEmptyCriteriaAndEmptyPlan` |
-| Validation issues | None vs at least one | `0` (at), `1` (above) | `feasible = true` / `false`; each message prefixed with `[<term>] ` | `PlanComparisonServiceTest#testComparePlansDefaultCriteria` |
-| `creditSpread` | Even vs uneven load | `[6, 6]` -> `0` (min), `[9, 3]` -> `6` | `CREDIT_BALANCE` picks the smaller spread among feasible plans | `PlanComparisonServiceTest#testComparePlansRequestedCriteria` |
-| Ranking | Feasible vs infeasible | One feasible, one infeasible plan | Feasible plan wins every default criterion | `PlanComparisonServiceTest#testComparePlansDefaultCriteria` |
-| Ranking (tie-breakers) | Equal outstanding count, different credits toward degree | `outstanding = 1` for both; `creditsTowardDegree` `12` vs `9` | `REQUIREMENTS_SATISFIED` picks the higher credits | `PlanComparisonServiceTest#testComparePlansRequestedCriteria` |
-| Ranking (full tie) | All metrics equal | Two identical plans | Plan listed first wins | `PlanComparisonServiceTest#testComparePlansFullTie` |
-| `plans` | Above the minimum count | `3` plans | Every plan evaluated; best chosen among all | `PlanComparisonServiceTest#testComparePlansThreePlans` |
-| `programId` | Unknown program ID | `"CIVIL_ENG"` | `DegreeAuditService` throws `IllegalArgumentException` | `PlanControllerTest#testComparePostUnknownProgram` (mocked), Postman #20 |
+| `planId` | Present vs null/blank | `"SPLIT"`, `null`, `" "` | Echoed back or defaulted to `PLAN_<position>` | `PlanComparisonServiceTest#testComparePlansDefaultCriteria`, `testComparePlansRequestedCriteria` |
+| `semesters` | Carry-forward vs empty | 2 semesters (`FALL2026` -> `SPRING2027`), `[]` | Earlier semesters feed later prereqs; empty plan yields `0` credits/`0` spread | `PlanComparisonServiceTest#testComparePlansDefaultCriteria`, `testComparePlansEmptyCriteriaAndEmptyPlan`, `ServiceClassAndInternalIntegrationTest#testPlanComparisonInternalAssemblyWithoutMocks` |
+| Ranking & ties | Feasible vs infeasible, tie-breaker, full tie, `3` plans | `SEQUENCED` vs `RUSHED`, identical metrics, `3` plans | Feasible wins; ties broken by higher credits then request order | `PlanComparisonServiceTest#testComparePlansFullTie`, `testComparePlansThreePlans`, `ServiceClassAndInternalIntegrationTest#testPlanComparisonInternalAssemblyWithoutMocks` |
 | Model collections | Null lists and maps on every Op 5 model | `setPlans(null)`, `setCriteria(null)`, `setIssues(null)` | Replaced by empty collections (no `NullPointerException`) | `ModelTest#testPlanComparisonModelsHandleNulls` |
 
----
-
-## 4. API-Level Equivalence Partitions (`POST /plans/compare`)
-
+### 5.2 API-Level Equivalence Partitions (`POST /plans/compare`)
 | Endpoint & Scenario | Partition / Boundary Tested | Expected HTTP Status & Body | Mapped Test Method(s) |
 | :--- | :--- | :--- | :--- |
-| `POST /plans/compare` (valid request, default criteria) | `CS_MS` payload with `2` plans (min): feasible `SEQUENCED` and `RUSHED` with an unmet prerequisite | `200 OK`; per-plan metrics, `[FALL2026]`-tagged `UNMET_PREREQUISITE`, all three criteria -> `SEQUENCED` | `PlanControllerTest#testComparePost`, Postman #16 |
-| `POST /plans/compare` (requested criterion, no plan IDs) | `"criteria": ["credit_balance"]`; `planId` omitted | `200 OK`; IDs `PLAN_1`/`PLAN_2`; `bestPlanByCriterion` has only `CREDIT_BALANCE` | Postman #17 |
-| `POST /plans/compare` (missing program) | `programId` = `null`, `" "` | `400 Bad Request` | `PlanControllerTest#testComparePostBadRequest` |
-| `POST /plans/compare` (too few plans) | `1` plan (below 2); `0` plans | `400 Bad Request` | `PlanControllerTest#testComparePostBadRequest`, Postman #18 (`1` plan) |
-| `POST /plans/compare` (unsupported criterion) | `["COST"]`, `[null]` | `400 Bad Request` | `PlanControllerTest#testComparePostBadRequest`, Postman #19 |
-| `POST /plans/compare` (malformed JSON) | Unparseable body | `400 Bad Request` | `PlanControllerTest#testComparePostBadRequest` |
-| `POST /plans/compare` (unknown program) | `programId="CIVIL_ENG"` | `404 Not Found` | `PlanControllerTest#testComparePostUnknownProgram`, Postman #20 |
-| `POST /plans/compare` (pre-earliest catalogYear) | `programId="CS_BS", catalogYear=2020` | `404 Not Found` | Postman #21 |
+| `POST /plans/compare` (valid request, default criteria) | `CS_MS` payload with `2` plans (min): feasible `SEQUENCED` and `RUSHED` | `200 OK`; `[FALL2026]`-tagged issue; `SEQUENCED` wins all criteria | `PlanControllerTest#testComparePost`, `ServiceClassAndInternalIntegrationTest#testPlanComparisonInternalAssemblyWithoutMocks`, Postman #16 |
+| `POST /plans/compare` (requested criterion, no IDs) | `"criteria": ["credit_balance"]`; omitted `planId` | `200 OK`; `PLAN_1`/`PLAN_2`; `CREDIT_BALANCE` only | Postman #17 |
+| `POST /plans/compare` (missing program / `< 2` plans / bad criterion / broken JSON) | `programId=null`/`" "`, `0` or `1` plans, `["COST"]`, `[null]`, broken JSON | `400 Bad Request` | `PlanControllerTest#testComparePostBadRequest`, Postman #18, #19 |
+| `POST /plans/compare` (unknown program / pre-earliest year) | `programId="CIVIL_ENG"`, `CS_BS` `2020` | `404 Not Found` | `PlanControllerTest#testComparePostUnknownProgram`, Postman #20, #21 |
 
 ---
 
-## 5. Unit-Level Equivalence Partitions (`AcademicDataStore#findProgramById` / `DegreeProgramService`)
+## 6. Operation 6 — Retrieve Degree Requirements (`DegreeProgramService`, `GET /programs/{programId}/requirements`)
 
-Seeded versions used for boundaries: `CS_BS` 2025 (earliest) and 2026 (newest); `CS_MS` 2026.
-
+### 6.1 Unit Partitions (`DegreeProgramService` & Repository Version Selection)
 | Input / Parameter | Partition / Condition | Boundary / Representative Values | Expected Outcome | Mapped Test Method(s) |
 | :--- | :--- | :--- | :--- | :--- |
-| `programId` | Null | `null` | Returns empty `Optional` | `AcademicDataStoreTest#testFindProgramByIdCatalogYearSelection` |
-| `programId` | Known program, any letter case | `"CS_BS"`, `"CS_MS"`, `"cs_bs"` | Resolves the program | `AcademicDataStoreTest#testFindProgramById`, `AcademicDataStoreTest#testFindProgramByIdCatalogYearSelection` |
-| `programId` | Unknown program | `"CIVIL_ENG"`, `"UNKNOWN"` | Returns empty `Optional` | `AcademicDataStoreTest#testFindProgramById`, `DegreeProgramServiceTest#testUnknownProgramReturnsEmpty` |
-| `catalogYear` | Omitted (null) | `null` | Newest version (`2026`) | `AcademicDataStoreTest#testFindProgramById`, `AcademicDataStoreTest#testFindProgramByIdCatalogYearSelection` |
-| `catalogYear` | Exact match to a stored version | `2025` (earliest, at), `2026` (newest, at) | That exact version | `AcademicDataStoreTest#testFindProgramByIdCatalogYearSelection`, `AcademicDataStoreTest#testFindProgramByIdCatalogYearBoundaries` |
-| `catalogYear` | Between two stored versions | `2027` with versions `2026` and `2028` saved | Newest version not later than the year (`2026`) | `AcademicDataStoreTest#testSaveProgramNewVersion` |
-| `catalogYear` | Later than every version | `2027` (newest + 1, above), `2030` | Newest version (`2026`) | `AcademicDataStoreTest#testFindProgramByIdCatalogYearBoundaries`, `AcademicDataStoreTest#testFindProgramByIdCatalogYearSelection` |
-| `catalogYear` | Earlier than every version | `1` (lowest valid), `2020`, `2024` (earliest − 1, below) | Returns empty `Optional` | `AcademicDataStoreTest#testFindProgramByIdCatalogYearBoundaries`, `AcademicDataStoreTest#testFindProgramByIdCatalogYearSelection` |
-| Stored versions | New version saved after startup | `2028` saved | Becomes the newest version for `null` | `AcademicDataStoreTest#testSaveProgramNewVersion` |
-| Program course IDs | All found in the catalog | `["A1", "B2"]` + elective `["E1"]` | Each expanded with title, credits, prerequisites, semesters offered, min grade; `unresolvedCourseIds = []` | `DegreeProgramServiceTest#testRequirementsAreExpanded` |
-| Program course IDs | Some missing from the catalog (in required and elective lists) | `"GHOST"` in both lists | Skipped in courses and credit totals; listed once in `unresolvedCourseIds` | `DegreeProgramServiceTest#testUnresolvedCourseIds` |
-| Program course IDs | No courses | `requiredCourseIds = null`, `electiveCourseIds = null` | Empty `requiredCourses`; one `ELECTIVES` category with no courses | `DegreeProgramServiceTest#testEmptyProgram` |
-| `requiredCoursesCredits` | Zero vs positive sum | `0` (empty program), `7` (3 + 4) | Sum of resolved required-course credits | `DegreeProgramServiceTest#testEmptyProgram`, `DegreeProgramServiceTest#testRequirementsAreExpanded` |
-| Model collections | Null lists on Op 6 models | `new DegreeRequirements(prog, null, null, null)`, `new ElectiveCategory("N", null)` | Replaced by empty lists (no `NullPointerException`) | `DegreeProgramServiceTest#testModelNullLists` |
+| `programId` | Known (case-insensitive) vs unknown vs null | `"CS_BS"`, `"cs_bs"`, `"UNKNOWN"`, `null` | Returns expanded requirements or empty `Optional` | `DegreeProgramServiceTest#testRequirementsAreExpanded`, `testUnknownProgramReturnsEmpty`, `AcademicDataStoreTest#testFindProgramByIdCatalogYearSelection`, `PostgresExternalIntegrationTest#testPostgresCourseRepositoryMatchesCatalogContract` |
+| `catalogYear` | Null (newest), exact match (`2025`, `2026`), between/above versions (`2027`, `2030`), below earliest (`1`, `2020`, `2024`) | `null`, `1` (lowest valid), `2024` (below earliest), `2025` (at earliest), `2026` (at newest), `2027` (above newest), `2030` | Resolves newest version `<= catalogYear` or empty if below earliest | `AcademicDataStoreTest#testFindProgramByIdCatalogYearSelection`, `testFindProgramByIdCatalogYearBoundaries`, `testSaveProgramNewVersion`, `ServiceClassAndInternalIntegrationTest#testCourseSearchAndRequirementsRealCatalogReuse`, `PostgresExternalIntegrationTest#testPostgresCourseRepositoryMatchesCatalogContract` |
+| Catalog expansion | Present courses, unresolved course IDs, empty required/elective lists | `"GHOST"`, `null`/`[]` | Separates `unresolvedCourseIds`; totals required credits cleanly | `DegreeProgramServiceTest#testUnresolvedCourseIds`, `DegreeProgramServiceTest#testEmptyProgram`, `DegreeProgramServiceTest#testModelNullLists` |
+
+### 6.2 API Partitions (`GET /programs/{programId}/requirements`)
+| Endpoint & Scenario | Partition / Boundary Tested | Expected HTTP Status & Body | Mapped Test Method(s) |
+| :--- | :--- | :--- | :--- |
+| `GET /programs/{programId}/requirements` (found / with `catalogYear`) | `CS_BS`, `catalogYear=2025`, `catalogYear=2026` | `200 OK`; `requiredCourses`, `electiveCategories`, `resolved` credits | `ProgramControllerTest#testGetProgramRequirementsFound`, `testGetProgramRequirementsWithCatalogYear`, Postman #8, #9 |
+| `GET /programs/{programId}/requirements?catalogYear=1` (min valid year) | Lowest valid year (`1`, above `0`); earlier than every version | Passes validation and reaches service; `404 Not Found` | `ProgramControllerTest#testGetProgramRequirementsMinimumValidYear` |
+| `GET /programs/{programId}/requirements` (invalid inputs) | `programId=" "`, `catalogYear=0`, `catalogYear=-1`, `catalogYear=abc` | `400 Bad Request` | `ProgramControllerTest#testGetProgramRequirementsBlankId`, `testGetProgramRequirementsInvalidYear`, `testGetProgramRequirementsNonNumericYear` |
+| `GET /programs/{programId}/requirements` (not found / pre-earliest) | `CIVIL_ENG`, `CS_BS` `2020` | `404 Not Found` | `ProgramControllerTest#testGetProgramRequirementsNotFound`, Postman #10 |
 
 ---
 
-## 6. API-Level Equivalence Partitions (`GET /programs/{programId}/requirements`)
+## 7. Multi-Instance Client Workspace & Saved Plans (`/clients`, `/plans/saved`)
 
-| Endpoint & Scenario | Partition / Boundary Tested | Expected HTTP Status & Body | Mapped Test Method(s) |
+### 7.1 Unit, Repository & API Partitions
+| Input / Endpoint | Partition / Condition | Boundary / Representative Values | Expected Outcome | Mapped Test Method(s) |
+| :--- | :--- | :--- | :--- | :--- |
+| `X-Client-Instance-Id` | Explicit instance ID vs omitted fallback | `"cli-a"`, `"cli-b"`, omitted (resolved via IP) | Tracks independent `ClientInstanceSummary` rows and echoes header | `ClientWorkspaceControllerTest#testListClients`, `InMemoryClientTrackingRepositoryTest#testMultiInstanceIsolationAndHistory`, `PostgresExternalIntegrationTest#testHttpMultiClientIsolationPersistedInPostgres` |
+| `GET /clients/me`, `GET /clients/{id}` | Valid positive `limit`, zero/negative `limit` boundary, unknown instance | `limit=1`, `20`, `0` (at zero), `-1` (below), `"missing"` | `200 OK` (trimmed list) / `400 Bad Request` / `404 Not Found` | `ClientWorkspaceControllerTest#testGetMyClientActivityAndBoundaries`, `testGetClientById`, `InMemoryClientTrackingRepositoryTest#testMultiInstanceIsolationAndHistory`, Postman #26 |
+| `POST /plans/saved` | Valid payload, blank `programId`/`planId`, `catalogYear <= 0`, unknown program | `catalogYear=0` (at), `2026` (valid), `"UNKNOWN"` | `201 Created` / `400 Bad Request` / `404 Not Found` | `ClientWorkspaceControllerTest#testSavedPlanLifecycleAndPartitions`, Postman #24, #25 |
+| `GET` / `DELETE /plans/saved` | Same `planId` across concurrent instances (`cli-a` vs `cli-b`) | `alice:GRAD_PLAN`, `bob:GRAD_PLAN` | Complete per-instance isolation (`204` own delete, `404` other instance) | `InMemoryClientTrackingRepositoryTest#testSavedPlanScoping`, `ServiceClassAndInternalIntegrationTest#testFullHttpPipelineAndSimultaneousInMemoryClients`, `PostgresExternalIntegrationTest#testHttpMultiClientIsolationPersistedInPostgres`, Postman #26, #28 |
+
+---
+
+## 8. Test Reuse & Integration Coverage Matrix
+
+| Category | Real Collaborators Wired (No Mocks) | Reused Scenarios Documented | Test Class |
 | :--- | :--- | :--- | :--- |
-| `GET /programs/CS_BS/requirements` (no year) | `catalogYear` omitted | `200 OK`; `catalogYear = 2026`, `totalCreditsRequired = 120`, `requiredCourses` with credits/prerequisites/semesters, `electiveCategories[0].name = "ELECTIVES"`, `unresolvedCourseIds = []` | `ProgramControllerTest#testGetProgramRequirementsFound`, Postman #8 |
-| `GET /programs/CS_BS/requirements?catalogYear=2025` | Exact older version | `200 OK`; `catalogYear = 2025` (Postman also checks `totalCreditsRequired = 124`) | `ProgramControllerTest#testGetProgramRequirementsWithCatalogYear`, Postman #9 |
-| `GET /programs/CS_BS/requirements?catalogYear=1` | Lowest valid year (above `0`); earlier than every version | Passes validation and reaches the service; `404 Not Found` | `ProgramControllerTest#testGetProgramRequirementsMinimumValidYear` |
-| `GET /programs/CIVIL_ENG/requirements` | Unknown program | `404 Not Found` | `ProgramControllerTest#testGetProgramRequirementsNotFound`, Postman #10 |
-| `GET /programs/CS_BS/requirements?catalogYear=0` / `-2026` | Non-positive year: `0` (at), `-2026` (below) | `400 Bad Request`; service never called | `ProgramControllerTest#testGetProgramRequirementsInvalidYear` |
-| `GET /programs/CS_BS/requirements?catalogYear=abc` | Non-numeric year | `400 Bad Request` | `ProgramControllerTest#testGetProgramRequirementsNonNumericYear` |
-| `GET /programs/%20/requirements` | Blank `programId` | `400 Bad Request`; service never called | `ProgramControllerTest#testGetProgramRequirementsBlankId` |
+| **Class Tests (Op 4 & Multi-Unit Models)** | `PlanGenerationService` + `AcademicDataStore` + `ModelTest` | Exercises scheduling constraints, prerequisite depth, cycle safety, and defensive-copy models end to end | `PlanGenerationIntegrationTest` |
+| **Class & Internal Integration Tests (Ops 1, 2, 3, 5, 6)** | `CourseService`, `PlanValidationService`, `DegreeAuditService`, `PlanComparisonService`, `DegreeProgramService`, `AcademicDataStore`, `InMemoryClientTrackingRepository`, `MockMvc` | Directly reuses unit & controller test cases from `CourseServiceTest`, `PlanValidationServiceTest`, `DegreeAuditServiceTest`, `PlanComparisonServiceTest`, and `ProgramControllerTest` with Mockito test doubles replaced by real `AcademicDataStore` + real cross-service calls | `ServiceClassAndInternalIntegrationTest`, `PlanGenerationIntegrationTest` |
+| **External Resource Integration Tests (Live PostgreSQL 16 + Flyway V1–V3)** | `PostgresPersistenceConfig`, Flyway `V1`–`V3`, `PostgresCourseRepository`, `PostgresClientTrackingRepository`, `MockMvc` | Directly reuses repository contracts from `AcademicDataStoreTest` and HTTP multi-instance API isolation scenarios backed by real PostgreSQL tables (`course`, `degree_program`, `client_instance`, `client_request_log`, `saved_plan`) | `PostgresExternalIntegrationTest` |
+| **End-to-End Client/Service Tests** | Independent `client/dina_client.py` CLI processes over HTTP against live DINA server (local + Cloud Run + Cloud SQL) | Automated multi-instance E2E test harness + manual checklist | [`client/e2e_client_test.py`](../client/e2e_client_test.py), [`client/README.md`](../client/README.md) |

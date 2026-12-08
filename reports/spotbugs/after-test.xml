@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<BugCollection version="4.8.6" sequence="0" timestamp="1796680418032" analysisTimestamp="1796680418032" release="">
+  <Project projectName="dina (spotbugsTest)">
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\controller\ClientWorkspaceControllerTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\controller\CourseControllerTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\controller\DegreeAuditControllerTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\controller\PlanControllerTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\controller\ProgramControllerTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\integration\PlanGenerationIntegrationTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\integration\PostgresExternalIntegrationTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\integration\ServiceClassAndInternalIntegrationTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\model\ModelTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\repository\AcademicDataStoreTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\repository\InMemoryClientTrackingRepositoryTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\repository\PostgresRepositoriesUnitTest$StubJsonException.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\repository\PostgresRepositoriesUnitTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\service\CourseServiceTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\service\DegreeAuditServiceTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\service\DegreeProgramServiceTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\service\PlanComparisonServiceTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\service\PlanGenerationServiceTest.class</Jar>
+    <Jar>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\test\com\dina\service\PlanValidationServiceTest.class</Jar>
+    <AuxClasspathEntry>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\classes\java\main</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\build\resources\main</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework.boot\spring-boot-starter-web\3.3.4\b43a9fd107611337777b47dc7518e2aca59e58eb\spring-boot-starter-web-3.3.4.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework.boot\spring-boot-starter-validation\3.3.4\cd5e06f484dc2825a8d9704a2093a72587af2b58\spring-boot-starter-validation-3.3.4.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework.boot\spring-boot-starter-jdbc\3.3.4\b6bc324d5af04af752a6f3e44ea8e4cd96b28343\spring-boot-starter-jdbc-3.3.4.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.flywaydb\flyway-database-postgresql\10.10.0\18de19775a0ed33119d1a0c60278e35ecd168543\flyway-database-postgresql-10.10.0.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.flywaydb\flyway-core\10.10.0\8761d308b9fc9697a95ae362bcbbb5abe8f6e08f\flyway-core-10.10.0.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework.boot\spring-boot-starter-json\3.3.4\816ab4ccd364350e3d0b5c1d53c2e5302a49eae6\spring-boot-starter-json-3.3.4.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\com.fasterxml.jackson.dataformat\jackson-dataformat-toml\2.17.2\f085b1a94428c4546eef48f00cfa63286f54a8e2\jackson-dataformat-toml-2.17.2.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\com.fasterxml.jackson.core\jackson-annotations\2.17.2\147b7b9412ffff24339f8aba080b292448e08698\jackson-annotations-2.17.2.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\com.fasterxml.jackson.datatype\jackson-datatype-jdk8\2.17.2\efd3dd0e1d0db8bc72abbe71c15e697bb83b4b45\jackson-datatype-jdk8-2.17.2.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\com.fasterxml.jackson.module\jackson-module-parameter-names\2.17.2\d27b9f95ccce98984c1ba58d61c5a9c072b1ad95\jackson-module-parameter-names-2.17.2.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\com.fasterxml.jackson.core\jackson-core\2.17.2\969a35cb35c86512acbadcdbbbfb044c877db814\jackson-core-2.17.2.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\com.fasterxml.jackson.datatype\jackson-datatype-jsr310\2.17.2\267b85e9ba2892a37be6d80aa9ca1438a0d8c210\jackson-datatype-jsr310-2.17.2.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\com.fasterxml.jackson.core\jackson-databind\2.17.2\e6deb029e5901e027c129341fac39e515066b68c\jackson-databind-2.17.2.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\com.github.spotbugs\spotbugs-annotations\4.8.6\1dcffed3e561ed32134a0dff4717f19bc2fdf4d8\spotbugs-annotations-4.8.6.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework.boot\spring-boot-starter-test\3.3.4\5817e13f51a61b15881b71273d3c6d8b4e7175f4\spring-boot-starter-test-3.3.4.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework.boot\spring-boot-starter\3.3.4\f02312a6816fb439a55d2920b9af8f0f8abf5bac\spring-boot-starter-3.3.4.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework.boot\spring-boot-starter-tomcat\3.3.4\7e552e904d54a0bd3f2ac8666e3344caa799a181\spring-boot-starter-tomcat-3.3.4.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework\spring-webmvc\6.1.13\ca5f025b133c69026bfe01daa6132d0ac2e4a59f\spring-webmvc-6.1.13.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework\spring-web\6.1.13\e4028dbbc4ae1fb4bfd3257c53302956d7687b66\spring-web-6.1.13.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.apache.tomcat.embed\tomcat-embed-el\10.1.30\432b176aa50de87c3bbda99b0fe85523abfd1382\tomcat-embed-el-10.1.30.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.hibernate.validator\hibernate-validator\8.0.1.Final\e49e116b3d3928060599b176b3538bb848718e95\hibernate-validator-8.0.1.Final.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\com.zaxxer\HikariCP\5.1.0\8c96e36c14461fc436bb02b264b96ef3ca5dca8c\HikariCP-5.1.0.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework\spring-jdbc\6.1.13\11811219be3452cfd989c57d3de4529f6927352f\spring-jdbc-6.1.13.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\com.google.code.gson\gson\2.10.1\b3add478d4382b78ea20b1671390a858002feb6c\gson-2.10.1.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\com.google.code.findbugs\jsr305\3.0.2\25ea2e8b0c338a877313bd4672d3fe056ea78f0d\jsr305-3.0.2.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework.boot\spring-boot-test-autoconfigure\3.3.4\c07efb09dba261d7d48de3e56ddfb17d40fed09d\spring-boot-test-autoconfigure-3.3.4.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework.boot\spring-boot-test\3.3.4\d52240058128264d69d21b8c1609cdafe3ce3794\spring-boot-test-3.3.4.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\com.jayway.jsonpath\json-path\2.9.0\37fe2217f577b0b68b18e62c4d17a8858ecf9b69\json-path-2.9.0.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\jakarta.xml.bind\jakarta.xml.bind-api\4.0.2\6cd5a999b834b63238005b7144136379dc36cad2\jakarta.xml.bind-api-4.0.2.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\net.minidev\json-smart\2.5.1\4c11d2808d009132dfbbf947ebf37de6bf266c8e\json-smart-2.5.1.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.assertj\assertj-core\3.25.3\792b270e73aa1cfc28fa135be0b95e69ea451432\assertj-core-3.25.3.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.awaitility\awaitility\4.2.2\7336242073ebf83fe034e42b46a403c5501b63c9\awaitility-4.2.2.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.hamcrest\hamcrest\2.2\1820c0968dba3a11a1b30669bb1f01978a91dedc\hamcrest-2.2.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.junit.jupiter\junit-jupiter-params\5.10.3\4852f4e4af9074d9214213b199751f99efeab8b9\junit-jupiter-params-5.10.3.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.junit.jupiter\junit-jupiter-api\5.10.3\a22aa91d1d6c69b2020a9aeb6d095ea81132bfa5\junit-jupiter-api-5.10.3.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.junit.platform\junit-platform-commons\1.10.3\a353d42a2f13343a7cb80c5228ae66ff64495481\junit-platform-commons-1.10.3.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.junit.jupiter\junit-jupiter\5.10.3\6686d8fbf251f9bf8ecba413cab57b9e00f9134d\junit-jupiter-5.10.3.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.mockito\mockito-junit-jupiter\5.11.0\8e658dd339f40305ed4293db25545b5df98b171b\mockito-junit-jupiter-5.11.0.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.mockito\mockito-core\5.11.0\e4069fa4f4ff2c94322cfec5f2e45341c6c70aff\mockito-core-5.11.0.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.skyscreamer\jsonassert\1.5.3\aaa43e0823d2a0e106e8754d6a9c4ab24e05e9bc\jsonassert-1.5.3.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework\spring-test\6.1.13\9f0038d672a513ddc201296922da13b1212dd0f7\spring-test-6.1.13.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework.boot\spring-boot-autoconfigure\3.3.4\979234a0f3035fe60d5e505018789f98a7ec7ee3\spring-boot-autoconfigure-3.3.4.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework.boot\spring-boot\3.3.4\f06c6950aa5766b63328e821641f5c7d71be819d\spring-boot-3.3.4.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework\spring-context\6.1.13\d5163ddae069c5d78c841cd3a60c4db25bf16401\spring-context-6.1.13.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework\spring-aop\6.1.13\ad2c631e1717fdc6d91d56c06d4fd61e0215c19a\spring-aop-6.1.13.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework\spring-tx\6.1.13\ed041ecf9a5f480e1b11d0b58a06d8034ff8cfea\spring-tx-6.1.13.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework\spring-beans\6.1.13\90bbee6278b46b145e64e5ae29316bdd459c6826\spring-beans-6.1.13.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework\spring-expression\6.1.13\be30254712ca0549cbd539ba05c57064917253f3\spring-expression-6.1.13.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework\spring-core\6.1.13\ddbd765408d2665f47017c8f05a7682012f91da3\spring-core-6.1.13.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.xmlunit\xmlunit-core\2.9.1\e5833662d9a1279a37da3ef6f62a1da29fcd68c4\xmlunit-core-2.9.1.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework.boot\spring-boot-starter-logging\3.3.4\c83073c0f5574b2146695ab716bcef3d6baa45e6\spring-boot-starter-logging-3.3.4.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\jakarta.annotation\jakarta.annotation-api\2.1.1\48b9bda22b091b1f48b13af03fe36db3be6e1ae3\jakarta.annotation-api-2.1.1.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.yaml\snakeyaml\2.2\3af797a25458550a16bf89acc8e4ab2b7f2bfce0\snakeyaml-2.2.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.apache.tomcat.embed\tomcat-embed-websocket\10.1.30\b8cc73d6878688d5afb8fb78c3f9ea1bc3e5e6cf\tomcat-embed-websocket-10.1.30.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.apache.tomcat.embed\tomcat-embed-core\10.1.30\852ff3547f179175feaff39c443e9b980ec2cc2\tomcat-embed-core-10.1.30.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\io.micrometer\micrometer-observation\1.13.4\2673c9b181ab2512002b23b7ad0f1dd02212696c\micrometer-observation-1.13.4.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\jakarta.validation\jakarta.validation-api\3.0.2\92b6631659ba35ca09e44874d3eb936edfeee532\jakarta.validation-api-3.0.2.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.jboss.logging\jboss-logging\3.5.3.Final\c88fc1d8a96d4c3491f55d4317458ccad53ca663\jboss-logging-3.5.3.Final.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\com.fasterxml\classmate\1.7.0\e98374da1f2143ac8e6e0a95036994bb19137a3\classmate-1.7.0.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\ch.qos.logback\logback-classic\1.5.8\229bb1ef6b14dfbf74ff443af9097d836dc5f0dd\logback-classic-1.5.8.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.apache.logging.log4j\log4j-to-slf4j\2.23.1\425ad1eb8a39904d2830e907a324e956fb456520\log4j-to-slf4j-2.23.1.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.slf4j\jul-to-slf4j\2.0.16\6d57da3e961daac65bcca0dd3def6cd11e48a24a\jul-to-slf4j-2.0.16.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.slf4j\slf4j-api\2.0.16\172931663a09a1fa515567af5fbef00897d3c04\slf4j-api-2.0.16.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\jakarta.activation\jakarta.activation-api\2.1.3\fa165bd70cda600368eee31555222776a46b881f\jakarta.activation-api-2.1.3.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\net.minidev\accessors-smart\2.5.1\19b820261eb2e7de7d5bde11d1c06e4501dd7e5f\accessors-smart-2.5.1.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\net.bytebuddy\byte-buddy\1.14.19\4c0c637b8f47dc08f89240e6f59900011752c97b\byte-buddy-1.14.19.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\net.bytebuddy\byte-buddy-agent\1.14.19\154da3a65b4f4a909d3e5bdec55d1b2b4cbb6ce1\byte-buddy-agent-1.14.19.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\com.vaadin.external.google\android-json\0.0.20131108.vaadin1\fa26d351fe62a6a17f5cda1287c1c6110dec413f\android-json-0.0.20131108.vaadin1.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.springframework\spring-jcl\6.1.13\37291ff008a66a9dbf2c98e11bd468cfadaa7ebc\spring-jcl-6.1.13.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\io.micrometer\micrometer-commons\1.13.4\edcf69518a4c382c48e19c7fb7d4aedfb115c0c3\micrometer-commons-1.13.4.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.ow2.asm\asm\9.6\aa205cf0a06dbd8e04ece91c0b37c3f5d567546a\asm-9.6.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.opentest4j\opentest4j\1.3.0\152ea56b3a72f655d4fd677fc0ef2596c3dd5e6e\opentest4j-1.3.0.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.apiguardian\apiguardian-api\1.1.2\a231e0d844d2721b0fa1b238006d15c6ded6842a\apiguardian-api-1.1.2.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\ch.qos.logback\logback-core\1.5.8\3fce599197de3b6f387cc9bee412ead2b4994a46\logback-core-1.5.8.jar</AuxClasspathEntry>
+    <AuxClasspathEntry>C:\Users\dwarakesh\.gradle\caches\modules-2\files-2.1\org.apache.logging.log4j\log4j-api\2.23.1\9c15c29c526d9c6783049c0a77722693c66706e1\log4j-api-2.23.1.jar</AuxClasspathEntry>
+    <SrcDir>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\resources</SrcDir>
+    <SrcDir>C:\Users\dwarakesh\New folder (8)\coms-4156-dina\src\test\java</SrcDir>
+  </Project>
+  <Errors errors="0" missingClasses="0"></Errors>
+  <FindBugsSummary timestamp="Mon, 7 Dec 2026 16:53:38 -0500" total_classes="0" referenced_classes="0" total_bugs="0" total_size="0" num_packages="0" java_version="17.0.20.1" vm_version="17.0.20.1+1-LTS" cpu_seconds="31.67" clock_seconds="6.39" peak_mbytes="766.95" alloc_mbytes="16328.00" gc_seconds="0.05">
+    <FindBugsProfile></FindBugsProfile>
+  </FindBugsSummary>
+  <ClassFeatures></ClassFeatures>
+  <History></History>
+</BugCollection>

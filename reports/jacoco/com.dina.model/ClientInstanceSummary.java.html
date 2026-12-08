@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ClientInstanceSummary.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.model</a> &gt; <span class="el_source">ClientInstanceSummary.java</span></div><h1>ClientInstanceSummary.java</h1><pre class="source lang-java linenums">package com.dina.model;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Summarizes activity tracked for a distinct client instance.
+ */
+public final class ClientInstanceSummary {
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] Immutable client activity DTO
+    // -------------------------------------------------------------------------
+
+    /** Unique client instance identifier. */
+    private final String instanceId;
+
+    /** Optional human-friendly client name header. */
+    private final String clientName;
+
+    /** Remote client host address observed on last contact. */
+    private final String clientHost;
+
+    /** Timestamp when this instance was first seen. */
+    private final String firstSeenAt;
+
+    /** Timestamp when this instance was most recently seen. */
+    private final String lastSeenAt;
+
+    /** Total requests processed from this instance. */
+    private final int requestCount;
+
+    /** Recent request log entries scoped to this instance. */
+    private final List&lt;ClientRequestEntry&gt; recentRequests;
+
+    /**
+     * Constructs an immutable client instance summary.
+     *
+     * @param instanceId client instance identifier
+     * @param clientName client name
+     * @param clientHost remote host string
+     * @param firstSeenAt first contact ISO-8601 timestamp
+     * @param lastSeenAt latest contact ISO-8601 timestamp
+     * @param requestCount total request count
+     * @param recentRequests recent request entries
+     */
+    public ClientInstanceSummary(
+            final String instanceId,
+            final String clientName,
+            final String clientHost,
+            final String firstSeenAt,
+            final String lastSeenAt,
+            final int requestCount,
+            final List&lt;ClientRequestEntry&gt; recentRequests
+<span class="fc" id="L56">    ) {</span>
+<span class="fc" id="L57">        this.instanceId = instanceId;</span>
+<span class="fc" id="L58">        this.clientName = clientName;</span>
+<span class="fc" id="L59">        this.clientHost = clientHost;</span>
+<span class="fc" id="L60">        this.firstSeenAt = firstSeenAt;</span>
+<span class="fc" id="L61">        this.lastSeenAt = lastSeenAt;</span>
+<span class="fc" id="L62">        this.requestCount = requestCount;</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        this.recentRequests = (recentRequests == null)</span>
+<span class="fc" id="L64">                ? List.of() : new ArrayList&lt;&gt;(recentRequests);</span>
+<span class="fc" id="L65">    }</span>
+
+    /**
+     * Gets client instance ID.
+     *
+     * @return client instance ID
+     */
+    public String getInstanceId() {
+<span class="fc" id="L73">        return instanceId;</span>
+    }
+
+    /**
+     * Gets client name.
+     *
+     * @return client name
+     */
+    public String getClientName() {
+<span class="fc" id="L82">        return clientName;</span>
+    }
+
+    /**
+     * Gets remote client host.
+     *
+     * @return remote host string
+     */
+    public String getClientHost() {
+<span class="fc" id="L91">        return clientHost;</span>
+    }
+
+    /**
+     * Gets first-seen timestamp.
+     *
+     * @return ISO-8601 timestamp
+     */
+    public String getFirstSeenAt() {
+<span class="fc" id="L100">        return firstSeenAt;</span>
+    }
+
+    /**
+     * Gets last-seen timestamp.
+     *
+     * @return ISO-8601 timestamp
+     */
+    public String getLastSeenAt() {
+<span class="fc" id="L109">        return lastSeenAt;</span>
+    }
+
+    /**
+     * Gets total logged request count.
+     *
+     * @return request count
+     */
+    public int getRequestCount() {
+<span class="fc" id="L118">        return requestCount;</span>
+    }
+
+    /**
+     * Gets recent request log entries.
+     *
+     * @return unmodifiable list of recent requests
+     */
+    public List&lt;ClientRequestEntry&gt; getRecentRequests() {
+<span class="fc" id="L127">        return Collections.unmodifiableList(recentRequests);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

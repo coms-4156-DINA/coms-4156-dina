@@ -1,7 +1,8 @@
 # DINA: Academic Curriculum & Degree Pathway Computation Service
 
-**COMS 4156: Advanced Software Engineering — Team DINA (Iteration 1 / T2)**  
-**Repository:** [https://github.com/coms-4156-DINA/coms-4156-dina](https://github.com/coms-4156-DINA/coms-4156-dina)
+**COMS 4156: Advanced Software Engineering — Team DINA (Iteration 2 / T4)**  
+**Repository:** [https://github.com/coms-4156-DINA/coms-4156-dina](https://github.com/coms-4156-DINA/coms-4156-dina)  
+**Cloud Service URL:** [https://dina-service-990518703102.us-east1.run.app](https://dina-service-990518703102.us-east1.run.app)
 
 ---
 
@@ -9,10 +10,13 @@
 
 DINA is a backend microservice engineered to ingest academic curriculum rules, evaluate student transcripts against prerequisite graphs, detect scheduling collisions, and simulate valid multi-semester degree completion pathways. 
 
-The HTTP endpoints read course and degree data from the in-memory
-`AcademicDataStore`. The local PostgreSQL database stores the migrated mock
-fixtures, but the application does not query it. DINA has no end-user UI and
-exposes REST endpoints to external clients.
+When `SPRING_DATASOURCE_URL` is configured (local PostgreSQL or Cloud SQL),
+Spring Boot automatically executes Flyway (`V1`–`V3`) and persists academic
+catalog and multi-instance client tracking data in PostgreSQL via
+`PostgresCourseRepository` and `PostgresClientTrackingRepository`; otherwise,
+it falls back to the thread-safe in-memory `AcademicDataStore` and
+`InMemoryClientTrackingRepository`. DINA has no coupled browser UI and exposes
+REST endpoints to external clients.
 
 ---
 
@@ -20,14 +24,14 @@ exposes REST endpoints to external clients.
 
 | Name | UNI | Assigned Responsibilities |
 | :--- | :--- | :--- |
-| **Dwarakesh Baraneetharan** | `db3881` | Project scaffold & architecture, Gradle build tooling, Checkstyle, JaCoCo, SpotBugs, CI workflow, Postman test suite, documentation, integration, and **Operation 4**: Generate valid semester plans (`POST /plans/generate`) |
-| **Ismael Hernandez** | `ih2427` | Operation 1: Search and retrieve courses (`GET /courses`, `GET /courses/{courseId}`); Operation 5: Compare alternative plans (`POST /plans/compare`) |
-| **Anh Nguyen** | `ahn2130` | Operation 2: Validate proposed semester schedule (`POST /plans/validate`); PostgreSQL schema & Flyway seed migrations (`V1`, `V2`, `compose.yaml`) |
-| **Nicolas Tabet** | `nt2773` | Operation 3: Calculate degree progress (`POST /degree-audit`) |
+| **Dwarakesh Baraneetharan** | `db3881` | Project scaffold & architecture, Gradle tooling, Checkstyle, JaCoCo, SpotBugs (before/after), CI/Postgres workflow, Postman (`1`–`28`), docs, integration, **Operation 4** (`POST /plans/generate`), PostgreSQL persistence (`PostgresCourseRepository`, `PostgresClientTrackingRepository`), multi-instance client tracking, Python CLI client & E2E tests, and GCP Cloud Run + Cloud SQL deployment |
+| **Ismael Hernandez** | `ih2427` | Operation 1 (`GET /courses`, `GET /courses/{courseId}`); Operation 5 (`POST /plans/compare`) |
+| **Anh Nguyen** | `ahn2130` | Operation 2 (`POST /plans/validate`); PostgreSQL schema & Flyway seed migrations (`V1`, `V2`, `compose.yaml`) |
+| **Nicolas Tabet** | `nt2773` | Operation 3 (`POST /degree-audit`); Operation 6 (`GET /programs/{programId}/requirements`) |
 
 ### Project Management Tracking
 All milestone tasks, issues, and member assignments are tracked via GitHub Issues in our repository:
-- **Project Tracking Link:** [GitHub Issues — DINA Milestone T2](https://github.com/coms-4156-DINA/coms-4156-dina/issues)
+- **Project Tracking Link:** [GitHub Issues — DINA Project Board](https://github.com/coms-4156-DINA/coms-4156-dina/issues)
   - Issue #1: Project Scaffold, Build Tooling & CI Setup (`db3881`)
   - Issue #2: Operation 1 - Course Search and Retrieval (`ih2427`)
   - Issue #3: Operation 2 - Semester Schedule Validation (`ahn2130`)
@@ -35,6 +39,9 @@ All milestone tasks, issues, and member assignments are tracked via GitHub Issue
   - Issue #5: API Test Suite & Integration Tests (`db3881`)
   - Issue #6: Documentation, Reports, Coverage & Release Tagging (`db3881`)
   - Issue #12 (T4): Operation 4 - Generate a valid semester plan (`POST /plans/generate`) (`db3881`)
+  - Issue #13 (T4): Operation 5 - Compare alternative plans (`POST /plans/compare`) (`ih2427`)
+  - Issue #14 (T4): Operation 6 - Retrieve degree requirements (`GET /programs/{programId}/requirements`) (`nt2773`)
+  - Issue #15 (T4): Database migration & PostgreSQL persistence (`ahn2130` schema, `db3881` Spring/JDBC/Cloud SQL integration)
 
 ---
 
@@ -286,7 +293,7 @@ Retrieves the curricular rules, core requirements, and elective tracks for a deg
   - `requiredCoursesCredits`: Sum of credits across `requiredCourses`.
   - `electiveCategories`: Elective groups with their eligible courses. Currently a single `ELECTIVES` category.
   - `unresolvedCourseIds`: Course IDs listed by the program but not found in the course catalog (normally empty).
-- **Equivalence Partitions & Boundary Mapping:** See sections 5–6 of [`docs/equivalence_partitions.md`](docs/equivalence_partitions.md).
+- **Equivalence Partitions & Boundary Mapping:** See Section 6 of [`docs/equivalence_partitions.md`](docs/equivalence_partitions.md).
 
 ---
 
@@ -451,6 +458,22 @@ Evaluates two or more multi-semester candidate plans against the same constraint
 - **Ties:** When plans tie on a criterion, the plan listed first in the request wins.
 - **Bad Usage Example:** Sending a single plan (`"plans": [ ... one plan ... ]`) or `"criteria": ["COST"]` returns `400 BAD REQUEST`; nothing is compared.
 
+---
+
+### 3.8 Client Workspace & Multi-Instance Persistence — `/clients` & `/plans/saved`
+Tracks simultaneous client instances and provides isolated, persistent saved-plan workspaces in PostgreSQL (`V3`) keyed by `(instance_id, plan_id)`.
+
+- **Client Identification Headers (all endpoints):**
+  - `X-Client-Instance-Id` *(string, optional)*: Unique identifier per running client process (e.g., `alice-macbook-1234`). If omitted, `ClientInstanceInterceptor` assigns `anon-<clientHost>` from `X-Forwarded-For` / remote address and echoes `X-Client-Instance-Id` in the response header.
+  - `X-Client-Name` *(string, optional)*: Friendly label for observability (`client_instance.client_name`).
+- **Endpoints:**
+  - `GET /clients`: Lists tracked client instances (`instanceId`, `clientName`, `clientHost`, `firstSeenAt`, `lastSeenAt`, `requestCount`, `recentRequests`) newest first (`200 OK`).
+  - `GET /clients/me?limit=20`: Returns activity summary for the calling instance (`200 OK`, `400` if `limit <= 0`, `404` if unknown).
+  - `GET /clients/{instanceId}?limit=20`: Returns activity summary for a specific instance ID (`200 OK`, `400`, or `404`).
+  - `POST /plans/saved`: Saves/updates a `CandidatePlan` for the calling instance (`programId`, optional `catalogYear`, `plan`). Returns `201 Created`, `400 Bad Request` for blank IDs or `catalogYear <= 0`, or `404 Not Found` if `programId` does not exist.
+  - `GET /plans/saved`: Lists saved plans belonging **only** to the calling client instance (`200 OK`).
+  - `DELETE /plans/saved/{planId}`: Deletes a saved plan owned by the calling client instance (`204 No Content`, or `404 Not Found` if absent for that instance).
+
 - **Equivalence Partitions & Boundary Mapping:** See [`docs/equivalence_partitions.md`](docs/equivalence_partitions.md).
 
 ---
@@ -515,10 +538,13 @@ The service will start on port `8080`. Verify with `curl http://localhost:8080/c
 
 ### Run the local PostgreSQL migrations
 
-Start PostgreSQL, then apply pending migrations:
+Start PostgreSQL, apply `V1`–`V3` Flyway migrations, and run DINA connected to PostgreSQL:
 ```bash
 docker compose up -d db
 docker compose run --rm migrate migrate
+SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5433/dina \
+  SPRING_DATASOURCE_USERNAME=dina SPRING_DATASOURCE_PASSWORD=dina \
+  ./gradlew bootRun
 ```
 
 PostgreSQL binds to `127.0.0.1:5433`. Compose defaults the database name,
@@ -526,11 +552,9 @@ user, and password to `dina` for local development only. Set `POSTGRES_DB`,
 `POSTGRES_USER`, or `POSTGRES_PASSWORD` to use other local values.
 
 Run `./scripts/verify-db-migrations.sh` to apply migrations twice and check
-the fixture counts and rows. The script starts PostgreSQL if needed and
-keeps its data volume.
-
-The HTTP endpoints still use `AcademicDataStore`. Starting PostgreSQL and
-applying migrations do not connect the application to the database.
+the academic fixture counts (`1|10|10|20|3|21`) and idempotent rows. External
+PostgreSQL integration tests run automatically against `DINA_POSTGRES_URL` (or
+`127.0.0.1:5433` if running).
 
 ### Run Unit Tests
 ```bash
@@ -550,67 +574,94 @@ Checkstyle reports are generated in `build/reports/checkstyle/main.html` and `bu
 HTML coverage reports are generated in `build/reports/jacoco/test/html/index.html`. A copy is preserved in `reports/jacoco/`.
 
 ### Run API Tests (Postman)
-An automated Postman test suite exercising all MVP endpoints resides in:
+An automated Postman test suite (28 requests, 46 assertions) exercising all service endpoints and multi-instance client isolation resides in:
 - `postman/DINA_API_Tests.postman_collection.json`
-Run via Postman GUI or Newman CLI:
+Run against local or Cloud Run via Newman CLI:
 ```bash
-npx newman run postman/DINA_API_Tests.postman_collection.json --env-var "baseUrl=http://localhost:8080"
+npx newman run postman/DINA_API_Tests.postman_collection.json --env-var "baseUrl=https://dina-service-990518703102.us-east1.run.app"
 ```
 
 ---
 
-## 6. Style Checker & Self-Documenting Code
+## 6. Cloud Deployment, Multi-Instance Client & End-to-End Testing
 
-- **Tool:** Checkstyle (v10.18.2) integrated into Gradle build.
-- **Ruleset:** Custom Sun Checks configuration (`config/checkstyle/checkstyle.xml`) enforcing:
-  - Hard line length limit of **80 characters**
-  - Mandatory Javadoc on all classes, methods, and variables
-  - Package-level documentation (`package-info.java`)
-  - Final parameters on methods and constructors
-  - Prohibition of star imports
-- **Report Status:** **Clean (0 violations)** across all files. See `reports/checkstyle/main.html`.
+### Cloud Deployment (Google Cloud Run + Cloud SQL PostgreSQL 16)
+- **Live Cloud Service URL:** `https://dina-service-990518703102.us-east1.run.app`
+- **GCP Project & Region:** `project-92ce2aa4-3afc-4ad3-b65` · `us-east1` (`dina-service` connected via Cloud SQL Unix socket to PostgreSQL 16 instance `dina-pg`).
+- **Artifacts in Repo (No Secrets Committed):** [`Dockerfile`](Dockerfile), [`.dockerignore`](.dockerignore), [`.gcloudignore`](.gcloudignore), and [`deploy/deploy-cloud-run.sh`](deploy/deploy-cloud-run.sh) (reads `DB_USER`/`DB_PASS` strictly from runtime environment variables).
+- **Mentor / TA GCP Console Access (optional):**
+  ```bash
+  gcloud projects add-iam-policy-binding project-92ce2aa4-3afc-4ad3-b65 \
+    --member="user:<MENTOR_GOOGLE_EMAIL>" --role="roles/viewer"
+  ```
+- **API Endpoint Evolution Note:** Operations 2, 3, and 5 were implemented as `POST` rather than the initial proposal's `GET` because JSON transcripts and nested multi-semester candidate plans exceed clean query-string parameters.
+
+### Standalone Multi-Instance Client (`client/`)
+- **Source & Docs:** [`client/dina_client.py`](client/dina_client.py) and [`client/README.md`](client/README.md) (Python 3 stdlib only — zero external packages, zero backend code sharing, zero direct DB access). Works with any service implementing the documented REST API and handles servers lacking `/plans/saved` gracefully.
+- **Run Against Cloud Service:**
+  ```bash
+  python client/dina_client.py --base-url https://dina-service-990518703102.us-east1.run.app
+  ```
+- **How Multiple Simultaneous Client Instances Are Distinguished:** Every client generates/passes a per-process `X-Client-Instance-Id` (`<hostname>-<pid>-<uuid>`) plus `X-Client-Name`, and the server inspects `X-Forwarded-For` / remote address (`ClientInstanceInterceptor`). PostgreSQL tables (`client_instance`, `client_request_log`, `saved_plan` with `UNIQUE (instance_id, plan_id)`) track requests and saved plans strictly per instance so multiple users on different laptops never collide even with identical `planId` values.
+
+### End-to-End Client/Service Tests
+- **Automated Cloud & Local E2E Suite:** [`client/e2e_client_test.py`](client/e2e_client_test.py) spawns concurrent client subprocesses simulating separate machines, exercises Ops 1–6 + conflicting `planId` persistence + isolation + cleanup:
+  ```bash
+  python client/e2e_client_test.py --base-url https://dina-service-990518703102.us-east1.run.app
+  ```
+- **Manual E2E Checklist:** Step-by-step interactive multi-session checklist with inputs and expected responses is documented in [`client/README.md`](client/README.md).
 
 ---
 
-## 7. Test Results & Branch Coverage
+## 7. Style Checker, Static Analysis & Continuous Integration
 
-- **Testing Frameworks:** JUnit 5 (Jupiter), Mockito (test doubles), Spring WebMvcTest (`MockMvc`), and Spring Boot full-stack integration tests (`@SpringBootTest`).
-- **Test Results:** 103/103 tests passing (100% success rate across unit, controller, model, repository, class, and internal integration tests).
-- **Branch Coverage:** **83.91% branch coverage** (777/926 branches) and **95.79% instruction coverage** achieved in JaCoCo (`build/reports/jacoco/test/html/index.html`, exceeding the ≥ 80% T4 requirement).
-- **Equivalence Partitions & Boundaries:** Operation 4 and 6 unit and API partitions are mapped in [`docs/equivalence_partitions.md`](docs/equivalence_partitions.md).
-- **Committed Snapshot Location (T2 baseline):** `reports/jacoco/index.html` (regenerate into `reports/` before tagging T4).
+- **Style Checker:** Checkstyle (v10.18.2, `config/checkstyle/checkstyle.xml`, 80-char hard limit, mandatory Javadoc, `final` parameters). **Clean (0 violations)** — [`reports/checkstyle/main.html`](reports/checkstyle/main.html).
+- **Static Analysis (SpotBugs 4.8.6 Before/After):** Default settings initially reported 0 findings, so we escalated SpotBugs in [`build.gradle`](build.gradle) to `Effort.MAX` + `Confidence.LOW` with `ignoreFailures = false`:
+  - **Before report:** Found **14 real `DM_CONVERT_CASE` internationalization bugs** (unparameterized `toUpperCase()`/`toLowerCase()` across `AcademicDataStore`, `DegreeAuditService`, `PlanComparisonService`, and `PlanValidationService`) — [`reports/spotbugs/before-main.html`](reports/spotbugs/before-main.html) and [`reports/spotbugs/before-summary.txt`](reports/spotbugs/before-summary.txt).
+  - **Fix & After report:** Normalized all string conversions to `Locale.ROOT` and resolved resource-edge warnings, reducing SpotBugs to **0 warnings** across main & test sources — [`reports/spotbugs/after-main.html`](reports/spotbugs/after-main.html) and [`reports/spotbugs/after-summary.txt`](reports/spotbugs/after-summary.txt).
+- **Continuous Integration:** [`.github/workflows/gradle-build.yml`](.github/workflows/gradle-build.yml) spins up a `postgres:16` service container, runs Checkstyle, SpotBugs (`MAX`/`LOW`), unit/API/class/internal & external PostgreSQL integration tests, JaCoCo coverage, live **Newman (28 requests)**, and live **Python E2E client tests**, uploading HTML reports as workflow artifacts. Committed verification snapshots reside in [`reports/ci/iteration2-verification-report.txt`](reports/ci/iteration2-verification-report.txt).
 
 ---
 
-## 8. Third-Party Code Disclosure
+## 8. Test Results & Branch Coverage
 
-All third-party dependencies are fetched strictly via the Gradle package manager (`build.gradle`) from Maven Central. No bloated or unmanaged third-party source files are vendored in the codebase.
+- **Testing Frameworks:** JUnit 5, Mockito, Spring `@WebMvcTest` (`MockMvc`), `@SpringBootTest` internal integration, and live PostgreSQL 16 external integration tests (`PostgresExternalIntegrationTest`).
+- **Test Results:** **133/133** Gradle tests passing (`0` failures, `0` skipped) + **28/28** Postman/Newman requests (`46/46` assertions) + concurrent multi-instance E2E suite passing against both local Docker Compose PostgreSQL and live Google Cloud Run + Cloud SQL.
+- **Branch Coverage:** **82.14% branch coverage** (`989/1204` branches) and **96.54% instruction coverage** (`9553/9895` instructions) across all 45 classes (exceeding the `>= 80%` T4 requirement).
+- **Equivalence Partitions & Test Reuse Matrix:** All Operations (1–6) and Client Workspace partitions + mock-to-real reuse mappings are documented in [`docs/equivalence_partitions.md`](docs/equivalence_partitions.md).
+- **Committed Coverage Snapshot:** [`reports/jacoco/index.html`](reports/jacoco/index.html).
+
+---
+
+## 9. Third-Party Code Disclosure
+
+All Java third-party dependencies are fetched strictly via Gradle (`build.gradle`) from Maven Central; the Python CLI client uses only the Python 3 standard library. No unmanaged external source code is vendored in the repository.
 
 | Library / Dependency | Version | Purpose | Source / Provider |
 | :--- | :--- | :--- | :--- |
 | `spring-boot-starter-web` | 3.3.4 | REST framework, embedded Tomcat, HTTP routing | [Spring Framework](https://spring.io/projects/spring-boot) |
 | `spring-boot-starter-validation` | 3.3.4 | Bean validation and input constraints | [Hibernate Validator / Spring](https://hibernate.org/validator/) |
+| `spring-boot-starter-jdbc` | 3.3.4 | JDBC template and transaction management | [Spring Data / JDBC](https://spring.io/projects/spring-framework) |
+| `flyway-core` / `flyway-database-postgresql` | 10.x | Versioned PostgreSQL schema & seed migrations (`V1`–`V3`) | [Flyway](https://flywaydb.org/) |
+| `postgresql` | 42.7.x | PostgreSQL JDBC driver | [PostgreSQL JDBC](https://jdbc.postgresql.org/) |
+| `postgres-socket-factory` | 1.21.0 | Cloud SQL IAM/Unix socket connector for Cloud Run | [Google Cloud SQL Socket Factory](https://github.com/GoogleCloudPlatform/cloud-sql-jdbc-socket-factory) |
 | `jackson-databind` | 2.17.x | JSON serialization / deserialization | [FasterXML Jackson](https://github.com/FasterXML/jackson) |
 | `spring-boot-starter-test` | 3.3.4 | Unit testing harness (JUnit 5, Mockito, AssertJ, MockMvc) | [Spring Test](https://spring.io) |
 | `spotbugs-annotations` | 4.8.6 | Static analysis annotations | [SpotBugs Team](https://spotbugs.github.io/) |
 
 ---
 
-## 9. AI Tool Documentation
+## 10. AI Tool Documentation
 
 In accordance with course guidelines for team projects, team DINA utilized "human-in-the-loop" AI-assisted software development tools to accelerate boilerplate scaffolding, styling compliance, and test generation. In alignment with Andrej Karpathy's guidelines against unguided "vibe coding", all AI-generated suggestions were strictly directed by human prompts, reviewed for correctness, validated through our test suites, and audited against static analysis standards.
 
 - **AI Tools Employed:** 
-  - **Claude 5 Sonnet** (via Claude Code CLI and Cursor IDE) for build file scaffolding, domain modeling, validation algorithms, unit test doubles, and Operation 4 (`POST /plans/generate`) boilerplate/helper blocks (fluent builders, defensive-copy setters, grade mapping, test fixtures, Postman assertions).
-  - **Claude Opus 5.5** (via Claude Code CLI) for Operation 1 tests, Operation 5 tests, Postman requests, and README section, and Operation 6 implementation/tests.
-  - **GitHub Copilot** (via GitHub Student Developer Pack) for contextual inline auto-completion and test fixture generation.
+  - **Claude 5 Sonnet** (via Claude Code CLI and Cursor IDE) for build file scaffolding, domain modeling, validation algorithms, unit test doubles, Operation 4 (`POST /plans/generate`) boilerplate/helper blocks, and the Iteration 2 (T4) integration and deployment work: PostgreSQL persistence, Flyway `V3`, multi-instance client tracking, SpotBugs remediation, Ops 1–6 class/integration tests & partitions, Python client & E2E tests, CI workflow, and GCP Cloud Run + Cloud SQL deployment.
+  - **Claude Opus 5.5** (via Claude Code CLI) for Operation 1 tests, Operation 5 tests/Postman/docs, and Operation 6 implementation/tests.
+  - **GitHub Copilot** (via GitHub Student Developer Pack) for contextual inline auto-completion and test fixture definitions.
 - **Where Obtained:** Personal student developer subscriptions and GitHub Student Developer Pack.
-- **How Utilized:** Pair-programming workflow where human developers defined system architecture, interfaces, and constraints, prompted the LLM for initial implementation drafts, and manually reviewed, debugged, and formatted the outputs to adhere to COMS 4156 style policies.
+- **How Utilized:** Pair-programming workflow where human developers defined system architecture, interfaces, and constraints, prompted the LLM for implementation drafts, and verified outputs via Checkstyle, SpotBugs, JaCoCo, Newman, and live cloud E2E runs.
 - **Prompt Details & Transcripts:** Detailed prompts, configurations, and conversation logs are documented in [`docs/ai_usage_log.md`](docs/ai_usage_log.md).
-- **Code Marking:** Rather than ambiguous blanket file markings, AI-assisted code is explicitly demarcated at the granular method and block level using clear banner comments (e.g., `// [AI-Assisted: Claude 5 Sonnet] <Task>`), cleanly distinguishing human-engineered architecture from AI-assisted boilerplate and helpers. A comprehensive mapping is documented in [`docs/ai_usage_log.md`](docs/ai_usage_log.md).
+- **Code Marking:** AI-assisted code across main, test, and client sources is demarcated using inline banner comments (e.g., `// [AI-Assisted: ...] <Task>`). Complete mappings appear in [`docs/ai_usage_log.md`](docs/ai_usage_log.md).
 - **Token Consumption Metrics (for University Data Collection):**
-  - **Total Tokens Used:** **~231,200 tokens** across all tools (Scaffolding: 28k, Domain models: 35k, Services: 38k, Unit & Mock testing: 66k, API tests & docs: 20k, Operation 4: 44.2k). See breakdown in [`docs/ai_usage_log.md`](docs/ai_usage_log.md).
-
-## 10. TODOs
-- Connect the application repositories to PostgreSQL. The endpoints still use
-  `AcademicDataStore`.
+  - **Total Tokens Used:** **~603,200 tokens** across all tools (Scaffolding: 28k, Domain models: 35k, Services: 38k, Unit & Mock testing: 44k, API tests & docs: 20k, Operation 4: 44.2k, Operation 5 tests: ~22k, Operation 6: ~245k [teammate-reported CLI session total], Iteration 2 integration & deployment (DB/client/cloud/CI/tests): ~127k). See full breakdown in [`docs/ai_usage_log.md`](docs/ai_usage_log.md).

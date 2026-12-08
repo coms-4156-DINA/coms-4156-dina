@@ -2,6 +2,8 @@
 
 import com.dina.model.Course;
 import com.dina.repository.CourseRepository;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -20,17 +22,17 @@ public final class CourseService {
      *
      * @param courseRepository course data repository
      */
-<span class="fc" id="L23">    public CourseService(final CourseRepository courseRepository) {</span>
-<span class="fc" id="L24">        this.courseRepository = courseRepository;</span>
-<span class="fc" id="L25">    }</span>
+<span class="fc" id="L25">    public CourseService(final CourseRepository courseRepository) {</span>
+<span class="fc" id="L26">        this.courseRepository = courseRepository;</span>
+<span class="fc" id="L27">    }</span>
 
     /**
-     * Retrieves all available courses.
+     * Retrieves all available courses and sorts them by course ID.
      *
-     * @return list of courses
+     * @return list of sorted courses
      */
     public List&lt;Course&gt; getAllCourses() {
-<span class="fc" id="L33">        return courseRepository.findAllCourses();</span>
+<span class="fc" id="L35">        return sortById(courseRepository.findAllCourses());</span>
     }
 
     /**
@@ -40,11 +42,12 @@ public final class CourseService {
      * @return optional course
      */
     public Optional&lt;Course&gt; getCourseById(final String courseId) {
-<span class="fc" id="L43">        return courseRepository.findCourseById(courseId);</span>
+<span class="fc" id="L45">        return courseRepository.findCourseById(courseId);</span>
     }
 
     /**
-     * Searches courses by multiple filter criteria.
+     * Searches courses by multiple filter criteria. Results are sorted
+     * by course ID.
      *
      * @param department department filter
      * @param level level filter
@@ -52,16 +55,40 @@ public final class CourseService {
      * @param term term filter
      * @param keyword keyword filter
      * @return list of matching courses
+     * @throws IllegalArgumentException if level or credits is not positive
      */
-    public List&lt;Course&gt; searchCourses(
-            final String department,
-            final Integer level,
-            final Integer credits,
-            final String term,
-            final String keyword
-    ) {
-<span class="fc" id="L63">        return courseRepository.searchCourses(</span>
-                department, level, credits, term, keyword);
+    public List&lt;Course&gt; searchCourses(final String department,
+            final Integer level, final Integer credits,
+            final String term, final String keyword) {
+
+<span class="fc bfc" id="L64" title="All 4 branches covered.">        if (level != null &amp;&amp; level &lt;= 0) {</span>
+<span class="fc" id="L65">            throw new IllegalArgumentException(</span>
+                    &quot;level must be a positive integer&quot;);
+        }
+
+<span class="fc bfc" id="L69" title="All 4 branches covered.">        if (credits != null &amp;&amp; credits &lt;= 0) {</span>
+<span class="fc" id="L70">            throw new IllegalArgumentException(</span>
+                    &quot;credits must be a positive integer&quot;);
+        }
+
+<span class="fc" id="L74">        return sortById(courseRepository.searchCourses(</span>
+                department, level, credits, term, keyword));
     }
+
+    /**
+     * Returns a copy of the given courses sorted by course ID.
+     *
+     * @param courses courses to sort
+     * @return sorted list of courses
+     */
+    private static List&lt;Course&gt; sortById(final List&lt;Course&gt; courses) {
+
+<span class="fc" id="L86">        final List&lt;Course&gt; sorted = new ArrayList&lt;&gt;(courses);</span>
+<span class="fc" id="L87">        sorted.sort(Comparator.comparing(Course::getCourseId,</span>
+<span class="fc" id="L88">                Comparator.nullsLast(Comparator.naturalOrder())));</span>
+                
+<span class="fc" id="L90">        return sorted;</span>
+    }
+
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

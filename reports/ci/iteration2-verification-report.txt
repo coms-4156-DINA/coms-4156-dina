@@ -1,0 +1,35 @@
+COMS 4156 Iteration 2 (T4) Verification Report
+Timestamp: 2026-12-07T16:54:00-05:00
+
+1. Gradle Check, Style, Static Analysis & Coverage (with live PostgreSQL 16)
+- Command: ./gradlew clean check jacocoTestReport (DINA_POSTGRES_REQUIRED=true)
+- Checkstyle (main & test, 80-char / Javadoc / Sun Checks): PASS (0 violations)
+- SpotBugs 4.8.6 (Effort.MAX, Confidence.LOW, ignoreFailures=false):
+  - Before fixes: 14 DM_CONVERT_CASE warnings (5.97/KLoC) across AcademicDataStore,
+    DegreeAuditService, PlanComparisonService, PlanValidationService
+    (see reports/spotbugs/before-summary.txt)
+  - After fixes: 0 warnings across main (47 classes) & test sources
+    (see reports/spotbugs/after-summary.txt)
+- JUnit 5 Suite (unit, controller API, model, repository, class, internal
+  integration, and external PostgreSQL integration tests):
+  133 executed, 0 failed, 0 skipped
+- JaCoCo Coverage:
+  - Branch Coverage: 989 / 1204 (82.14%)  [Target >= 80%]
+  - Instruction Coverage: 9553 / 9895 (96.54%)
+  - Line Coverage: 2304 / 2385 (96.60%)
+  - Method Coverage: 467 / 475 (98.32%)
+
+2. Flyway Migration Idempotency Check (Docker Compose PostgreSQL 16 + Flyway 10.22.0)
+- Script: ./scripts/verify-db-migrations.sh
+- Applied V1__create_academic_schema.sql, V2__seed_mock_academic_data.sql,
+  and V3__create_client_tracking_tables.sql idempotently.
+- Academic fixture counts: 1|10|10|20|3|21 (preserved identically on rerun).
+
+3. Live Google Cloud Run + Cloud SQL Deployment Verification
+- Cloud URL: https://dina-service-990518703102.us-east1.run.app
+- Cloud SQL Instance: project-92ce2aa4-3afc-4ad3-b65:us-east1:dina-pg (POSTGRES_16)
+- Postman / Newman Suite (28 requests, 46 assertions):
+  - 28/28 requests executed, 46/46 assertions passed, 0 failures (3.5s)
+- Multi-Instance Independent Client E2E Suite (client/e2e_client_test.py):
+  - Status: E2E_PASSED (concurrent Alice-Workstation 14 reqs, Bob-MacBook 12 reqs,
+    colliding planId persistence isolated per X-Client-Instance-Id)

@@ -365,4 +365,62 @@ public final class ModelTest {
         assertEquals(1, mutable.getPlans().size());
         assertEquals(1, mutable.getLimitations().size());
     }
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] Client tracking model unit tests
+    // -------------------------------------------------------------------------
+
+    /**
+     * Tests client tracking and saved plan models preserve immutability.
+     */
+    @Test
+    public void testClientTrackingModels() {
+        final ClientRequestEntry entry = new ClientRequestEntry(
+                "POST", "/plans/validate", 200, "2026-12-07T00:00:00Z");
+        assertEquals("POST", entry.getHttpMethod());
+        assertEquals("/plans/validate", entry.getEndpoint());
+        assertEquals(200, entry.getStatusCode());
+        assertEquals("2026-12-07T00:00:00Z", entry.getRecordedAt());
+
+        final ClientInstanceSummary summary = new ClientInstanceSummary(
+                "inst-1", "CLI", "127.0.0.1", "t0", "t1", 3,
+                java.util.List.of(entry));
+        assertEquals("inst-1", summary.getInstanceId());
+        assertEquals("CLI", summary.getClientName());
+        assertEquals("127.0.0.1", summary.getClientHost());
+        assertEquals("t0", summary.getFirstSeenAt());
+        assertEquals("t1", summary.getLastSeenAt());
+        assertEquals(3, summary.getRequestCount());
+        assertEquals(1, summary.getRecentRequests().size());
+
+        final ClientInstanceSummary emptyReqSummary = new ClientInstanceSummary(
+                "inst-2", null, null, "t0", "t1", 0, null);
+        assertTrue(emptyReqSummary.getRecentRequests().isEmpty());
+
+        final CandidatePlan plan = new CandidatePlan("MY_PLAN",
+                java.util.List.of(new PlanSemester(
+                        "FALL2026", java.util.List.of("COMSW4156"))));
+        final SavedPlanRequest savedReq =
+                new SavedPlanRequest("CS_MS", 2026, plan);
+        plan.setPlanId("MUTATED");
+        assertEquals("MY_PLAN", savedReq.getPlan().getPlanId());
+
+        final SavedPlanRequest emptyReq = new SavedPlanRequest();
+        emptyReq.setProgramId("CS_BS");
+        emptyReq.setCatalogYear(2025);
+        emptyReq.setPlan(null);
+        assertEquals("CS_BS", emptyReq.getProgramId());
+        assertEquals(2025, emptyReq.getCatalogYear());
+        assertEquals(null, emptyReq.getPlan());
+
+        final SavedPlanEntry savedEntry = new SavedPlanEntry(
+                "inst-1", "MY_PLAN", "CS_MS", 2026,
+                savedReq.getPlan(), "2026-12-07T00:01:00Z");
+        assertEquals("inst-1", savedEntry.getInstanceId());
+        assertEquals("MY_PLAN", savedEntry.getPlanId());
+        assertEquals("CS_MS", savedEntry.getProgramId());
+        assertEquals(2026, savedEntry.getCatalogYear());
+        assertEquals("MY_PLAN", savedEntry.getPlan().getPlanId());
+        assertEquals("2026-12-07T00:01:00Z", savedEntry.getCreatedAt());
+    }
 }

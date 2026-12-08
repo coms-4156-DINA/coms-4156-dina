@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ElectiveCategory.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.model</a> &gt; <span class="el_source">ElectiveCategory.java</span></div><h1>ElectiveCategory.java</h1><pre class="source lang-java linenums">package com.dina.model;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * A named group of elective courses that can count toward a degree.
+ */
+public final class ElectiveCategory {
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude Opus 5.5] Op 6 response model
+    // This class was written with AI assistance.
+    // -------------------------------------------------------------------------
+
+    /** Category name (e.g., ELECTIVES). */
+    private final String name;
+
+    /** Courses that belong to this category. */
+    private final List&lt;RequirementCourse&gt; courses;
+
+    /**
+     * Constructs an ElectiveCategory.
+     *
+     * @param name category name
+     * @param courses courses in the category
+     */
+    public ElectiveCategory(
+            final String name,
+            final List&lt;RequirementCourse&gt; courses
+<span class="fc" id="L32">    ) {</span>
+<span class="fc" id="L33">        this.name = name;</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        this.courses = courses == null</span>
+<span class="fc" id="L35">                ? new ArrayList&lt;&gt;() : new ArrayList&lt;&gt;(courses);</span>
+<span class="fc" id="L36">    }</span>
+
+    /**
+     * Gets the category name.
+     *
+     * @return category name
+     */
+    public String getName() {
+<span class="fc" id="L44">        return name;</span>
+    }
+
+    /**
+     * Gets the courses in this category.
+     *
+     * @return unmodifiable list of courses
+     */
+    public List&lt;RequirementCourse&gt; getCourses() {
+<span class="fc" id="L53">        return Collections.unmodifiableList(courses);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

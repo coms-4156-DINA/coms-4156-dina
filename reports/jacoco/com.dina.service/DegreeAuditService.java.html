@@ -7,8 +7,11 @@ import com.dina.model.DegreeAuditResult;
 import com.dina.model.DegreeProgram;
 import com.dina.repository.CourseRepository;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -27,9 +30,9 @@ public final class DegreeAuditService {
      *
      * @param courseRepository course data repository
      */
-<span class="fc" id="L30">    public DegreeAuditService(final CourseRepository courseRepository) {</span>
-<span class="fc" id="L31">        this.courseRepository = courseRepository;</span>
-<span class="fc" id="L32">    }</span>
+<span class="fc" id="L33">    public DegreeAuditService(final CourseRepository courseRepository) {</span>
+<span class="fc" id="L34">        this.courseRepository = courseRepository;</span>
+<span class="fc" id="L35">    }</span>
 
     /**
      * Computes student's degree progress and remaining deficits.
@@ -40,68 +43,99 @@ public final class DegreeAuditService {
     public DegreeAuditResult auditDegreeProgress(
             final DegreeAuditRequest request
     ) {
-<span class="pc bpc" id="L43" title="2 of 4 branches missed.">        if (request == null || request.getProgramId() == null) {</span>
-<span class="nc" id="L44">            throw new IllegalArgumentException(&quot;Program ID cannot be null.&quot;);</span>
+<span class="fc bfc" id="L46" title="All 4 branches covered.">        if (request == null || request.getProgramId() == null) {</span>
+<span class="fc" id="L47">            throw new IllegalArgumentException(&quot;Program ID cannot be null.&quot;);</span>
         }
 
-<span class="fc" id="L47">        final Optional&lt;DegreeProgram&gt; optProgram =</span>
-<span class="fc" id="L48">                courseRepository.findProgramById(</span>
-<span class="fc" id="L49">                        request.getProgramId(), request.getCatalogYear());</span>
-<span class="fc bfc" id="L50" title="All 2 branches covered.">        if (optProgram.isEmpty()) {</span>
-<span class="fc" id="L51">            throw new IllegalArgumentException(</span>
-<span class="fc" id="L52">                    &quot;Degree program not found: &quot; + request.getProgramId());</span>
+<span class="fc" id="L50">        final Optional&lt;DegreeProgram&gt; optProgram =</span>
+<span class="fc" id="L51">                courseRepository.findProgramById(</span>
+<span class="fc" id="L52">                        request.getProgramId(), request.getCatalogYear());</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        if (optProgram.isEmpty()) {</span>
+<span class="fc" id="L54">            throw new IllegalArgumentException(</span>
+<span class="fc" id="L55">                    &quot;Degree program not found: &quot; + request.getProgramId());</span>
         }
 
-<span class="fc" id="L55">        final DegreeProgram program = optProgram.get();</span>
-<span class="fc" id="L56">        final Set&lt;String&gt; completedIds = new HashSet&lt;&gt;();</span>
-<span class="fc" id="L57">        int creditsEarned = 0;</span>
+<span class="fc" id="L58">        final DegreeProgram program = optProgram.get();</span>
+<span class="fc" id="L59">        final Set&lt;String&gt; completedIds = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L60">        final Map&lt;String, Integer&gt; creditsByCourseId = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L61">        int creditsEarned = 0;</span>
 
-<span class="fc bfc" id="L59" title="All 2 branches covered.">        for (final CompletedCourse completed : request.getCompletedCourses()) {</span>
-<span class="pc bpc" id="L60" title="1 of 2 branches missed.">            if (completed.getCourseId() == null) {</span>
-<span class="nc" id="L61">                continue;</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">        for (final CompletedCourse completed : request.getCompletedCourses()) {</span>
+<span class="pc bpc" id="L64" title="1 of 2 branches missed.">            if (completed.getCourseId() == null) {</span>
+<span class="nc" id="L65">                continue;</span>
             }
-<span class="fc" id="L63">            final String normId = completed.getCourseId().trim().toUpperCase();</span>
-<span class="fc bfc" id="L64" title="All 2 branches covered.">            if (isPassingGrade(completed.getGrade())) {</span>
-<span class="fc" id="L65">                completedIds.add(normId);</span>
-<span class="fc" id="L66">                int cred = completed.getCredits();</span>
-<span class="pc bpc" id="L67" title="1 of 2 branches missed.">                if (cred &lt;= 0) {</span>
-<span class="nc" id="L68">                    final Optional&lt;Course&gt; c =</span>
-<span class="nc" id="L69">                            courseRepository.findCourseById(normId);</span>
-<span class="nc" id="L70">                    cred = c.map(Course::getCredits).orElse(3);</span>
+<span class="fc" id="L67">            final String normId =</span>
+<span class="fc" id="L68">                    completed.getCourseId().trim().toUpperCase(Locale.ROOT);</span>
+
+            // we keep the latest passing grade of a course
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            if (meetsMinimumGrade(</span>
+<span class="fc" id="L72">                    completed.getGrade(), program.getMinPassingGrade())) {</span>
+<span class="fc" id="L73">                int cred = completed.getCredits();</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">                if (cred &lt;= 0) {</span>
+<span class="fc" id="L75">                    final Optional&lt;Course&gt; c =</span>
+<span class="fc" id="L76">                            courseRepository.findCourseById(normId);</span>
+<span class="fc" id="L77">                    cred = c.map(Course::getCredits).orElse(3);</span>
                 }
-<span class="fc" id="L72">                creditsEarned += cred;</span>
+<span class="fc" id="L79">                final Integer previousCredits =</span>
+<span class="fc" id="L80">                    creditsByCourseId.put(normId, cred);</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">                creditsEarned += cred - (previousCredits == null</span>
+<span class="fc" id="L82">                        ? 0 : previousCredits);</span>
+<span class="fc" id="L83">                completedIds.add(normId);</span>
             }
-<span class="fc" id="L74">        }</span>
+<span class="fc" id="L85">        }</span>
 
-<span class="fc" id="L76">        final List&lt;String&gt; completedReqs = new ArrayList&lt;&gt;();</span>
-<span class="fc" id="L77">        final List&lt;String&gt; remainingReqs = new ArrayList&lt;&gt;();</span>
-<span class="fc" id="L78">        final List&lt;String&gt; coursesNeeded = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L87">        final Set&lt;String&gt; inProgressIds = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        for (final String inProgress : request.getInProgressCourses()) {</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">            if (inProgress != null) {</span>
+<span class="fc" id="L90">                inProgressIds.add(inProgress.trim().toUpperCase(Locale.ROOT));</span>
+            }
+<span class="fc" id="L92">        }</span>
 
-<span class="fc bfc" id="L80" title="All 2 branches covered.">        for (final String reqCourseId : program.getRequiredCourseIds()) {</span>
-<span class="fc" id="L81">            final String normReq = reqCourseId.trim().toUpperCase();</span>
-<span class="fc bfc" id="L82" title="All 2 branches covered.">            if (completedIds.contains(normReq)) {</span>
-<span class="fc" id="L83">                completedReqs.add(normReq);</span>
+<span class="fc" id="L94">        final List&lt;String&gt; completedReqs = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L95">        final List&lt;String&gt; remainingReqs = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L96">        final List&lt;String&gt; coursesNeeded = new ArrayList&lt;&gt;();</span>
+
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        for (final String reqCourseId : program.getRequiredCourseIds()) {</span>
+<span class="fc" id="L99">            final String normReq = reqCourseId.trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">            if (completedIds.contains(normReq)) {</span>
+<span class="fc" id="L101">                completedReqs.add(normReq);</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">            } else if (inProgressIds.contains(normReq)) {</span>
+<span class="fc" id="L103">                remainingReqs.add(normReq + &quot; (IN PROGRESS)&quot;);</span>
             } else {
-<span class="fc" id="L85">                remainingReqs.add(normReq);</span>
-<span class="fc" id="L86">                coursesNeeded.add(normReq);</span>
+<span class="fc" id="L105">                remainingReqs.add(normReq);</span>
+<span class="fc" id="L106">                coursesNeeded.add(normReq);</span>
             }
-<span class="fc" id="L88">        }</span>
+<span class="fc" id="L108">        }</span>
 
-<span class="fc" id="L90">        final boolean allCoreMet = remainingReqs.isEmpty();</span>
-<span class="fc" id="L91">        final boolean creditsMet =</span>
-<span class="fc bfc" id="L92" title="All 2 branches covered.">                creditsEarned &gt;= program.getTotalCreditsRequired();</span>
-<span class="pc bpc" id="L93" title="1 of 4 branches missed.">        final boolean completed = allCoreMet &amp;&amp; creditsMet;</span>
+<span class="fc" id="L110">        final List&lt;String&gt; remainingElectives = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">        for (final String electiveId : program.getElectiveCourseIds()) {</span>
+<span class="fc" id="L112">            final String normElective =</span>
+<span class="fc" id="L113">                    electiveId.trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">            if (completedIds.contains(normElective)) {</span>
+<span class="fc" id="L115">                completedReqs.add(&quot;ELECTIVE: &quot; + normElective);</span>
+            } else {
+<span class="fc" id="L117">                remainingElectives.add(normElective);</span>
+            }
+<span class="fc" id="L119">        }</span>
 
-<span class="pc bpc" id="L95" title="1 of 4 branches missed.">        if (!creditsMet &amp;&amp; allCoreMet) {</span>
-<span class="nc" id="L96">            final int deficit = program.getTotalCreditsRequired()</span>
+<span class="fc" id="L121">        final boolean allCoreMet = remainingReqs.isEmpty();</span>
+<span class="fc" id="L122">        final boolean creditsMet =</span>
+<span class="fc bfc" id="L123" title="All 2 branches covered.">                creditsEarned &gt;= program.getTotalCreditsRequired();</span>
+<span class="fc bfc" id="L124" title="All 4 branches covered.">        final boolean completed = allCoreMet &amp;&amp; creditsMet;</span>
+
+<span class="fc bfc" id="L126" title="All 4 branches covered.">        if (!creditsMet &amp;&amp; allCoreMet) {</span>
+<span class="fc" id="L127">            final int deficit = program.getTotalCreditsRequired()</span>
                     - creditsEarned;
-<span class="nc" id="L98">            coursesNeeded.add(&quot;Elective credits deficit: &quot; + deficit);</span>
+<span class="fc" id="L129">            coursesNeeded.add(&quot;Elective credits deficit: &quot; + deficit);</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">            for (final String electiveId : remainingElectives) {</span>
+<span class="fc" id="L131">                coursesNeeded.add(&quot;Elective option: &quot; + electiveId);</span>
+<span class="fc" id="L132">            }</span>
         }
 
-<span class="fc" id="L101">        return new DegreeAuditResult(</span>
-<span class="fc" id="L102">                program.getProgramId(),</span>
+<span class="fc" id="L135">        return new DegreeAuditResult(</span>
+<span class="fc" id="L136">                program.getProgramId(),</span>
                 creditsEarned,
-<span class="fc" id="L104">                program.getTotalCreditsRequired(),</span>
+<span class="fc" id="L138">                program.getTotalCreditsRequired(),</span>
                 completed,
                 completedReqs,
                 remainingReqs,
@@ -110,14 +144,51 @@ public final class DegreeAuditService {
     }
 
     // -------------------------------------------------------------------------
-    // [AI-Assisted: Claude 5 Sonnet] Grade parsing and pass/fail evaluation
+    // [AI-Assisted: Claude 5 Sonnet] Letter grade to GPA points mapping
+    // I fixed the switch statements
     // -------------------------------------------------------------------------
-    private boolean isPassingGrade(final String grade) {
-<span class="pc bpc" id="L116" title="2 of 4 branches missed.">        if (grade == null || grade.isBlank()) {</span>
-<span class="nc" id="L117">            return false;</span>
+    private Double letterGradeToPoints(final String letterGrade) {
+<span class="fc bfc" id="L151" title="All 2 branches covered.">        if (letterGrade == null) {</span>
+<span class="fc" id="L152">            return null;</span>
         }
-<span class="fc" id="L119">        final String g = grade.trim().toUpperCase();</span>
-<span class="pc bpc" id="L120" title="2 of 6 branches missed.">        return !g.startsWith(&quot;F&quot;) &amp;&amp; !g.equals(&quot;W&quot;) &amp;&amp; !g.equals(&quot;INC&quot;);</span>
+<span class="pc bpc" id="L154" title="6 of 13 branches missed.">        return switch (letterGrade.trim().toUpperCase(Locale.ROOT)) {</span>
+<span class="fc" id="L155">            case &quot;A+&quot;, &quot;A&quot; -&gt; 4.0;</span>
+<span class="fc" id="L156">            case &quot;A-&quot; -&gt; 3.7;</span>
+<span class="fc" id="L157">            case &quot;B+&quot; -&gt; 3.3;</span>
+<span class="nc" id="L158">            case &quot;B&quot; -&gt; 3.0;</span>
+<span class="fc" id="L159">            case &quot;B-&quot; -&gt; 2.7;</span>
+<span class="nc" id="L160">            case &quot;C+&quot; -&gt; 2.3;</span>
+<span class="fc" id="L161">            case &quot;C&quot; -&gt; 2.0;</span>
+<span class="fc" id="L162">            case &quot;C-&quot; -&gt; 1.7;</span>
+<span class="nc" id="L163">            case &quot;D+&quot; -&gt; 1.3;</span>
+<span class="nc" id="L164">            case &quot;D&quot; -&gt; 1.0;</span>
+<span class="nc" id="L165">            case &quot;D-&quot; -&gt; 0.7;</span>
+<span class="nc" id="L166">            case &quot;F&quot; -&gt; 0.0;</span>
+<span class="fc" id="L167">            default -&gt; null;</span>
+        };
+    }
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] Grade vs. program minimum comparison
+    // -------------------------------------------------------------------------
+    private boolean meetsMinimumGrade(
+            final String grade, final String minGrade) {
+<span class="pc bpc" id="L176" title="2 of 4 branches missed.">        if (grade == null || grade.isBlank()) {</span>
+<span class="nc" id="L177">            return false;</span>
+        }
+<span class="fc" id="L179">        final String g = grade.trim().toUpperCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L180" title="2 of 6 branches missed.">        if (g.startsWith(&quot;F&quot;) || g.equals(&quot;W&quot;) || g.equals(&quot;INC&quot;)) {</span>
+<span class="fc" id="L181">            return false;</span>
+        }
+<span class="fc" id="L183">        final Double minPoints = letterGradeToPoints(minGrade);</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">        if (minPoints == null) {</span>
+<span class="fc" id="L185">            return true;</span>
+        }
+<span class="fc" id="L187">        final Double points = letterGradeToPoints(g);</span>
+<span class="fc bfc" id="L188" title="All 2 branches covered.">        if (points == null) {</span>
+<span class="fc" id="L189">            return false;</span>
+        }
+<span class="fc bfc" id="L191" title="All 2 branches covered.">        return points &gt;= minPoints;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

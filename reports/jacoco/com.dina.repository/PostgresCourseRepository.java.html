@@ -1,0 +1,533 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PostgresCourseRepository.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">dina</a> &gt; <a href="index.source.html" class="el_package">com.dina.repository</a> &gt; <span class="el_source">PostgresCourseRepository.java</span></div><h1>PostgresCourseRepository.java</h1><pre class="source lang-java linenums">package com.dina.repository;
+
+import com.dina.model.Course;
+import com.dina.model.DegreeProgram;
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import java.sql.Array;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * PostgreSQL-backed implementation of {@link CourseRepository}.
+ * Active automatically whenever a PostgreSQL {@link JdbcTemplate} bean exists.
+ */
+@Repository
+@Primary
+@ConditionalOnBean(JdbcTemplate.class)
+public final class PostgresCourseRepository implements CourseRepository {
+
+    // -------------------------------------------------------------------------
+    // [AI-Assisted: Claude 5 Sonnet] PostgreSQL CourseRepository impl
+    // -------------------------------------------------------------------------
+
+    /** SQL fetching all courses for a university ordered by ID. */
+    private static final String SQL_FIND_ALL_COURSES =
+            &quot;SELECT course_id, department, course_number, title, credits, &quot;
+            + &quot;min_passing_grade, description, meeting_times &quot;
+            + &quot;FROM course WHERE university_id = ? ORDER BY course_id&quot;;
+
+    /** SQL fetching a single course by normalized course ID. */
+    private static final String SQL_FIND_COURSE_BY_ID =
+            &quot;SELECT course_id, department, course_number, title, credits, &quot;
+            + &quot;min_passing_grade, description, meeting_times &quot;
+            + &quot;FROM course WHERE university_id = ? AND UPPER(course_id) = ?&quot;;
+
+    /** SQL filtering courses on indexed scalar columns. */
+    private static final String SQL_SEARCH_COURSES =
+            &quot;SELECT course_id, department, course_number, title, credits, &quot;
+            + &quot;min_passing_grade, description, meeting_times &quot;
+            + &quot;FROM course WHERE university_id = ? &quot;
+            + &quot;AND (?::text IS NULL OR UPPER(department) = ?) &quot;
+            + &quot;AND (?::integer IS NULL &quot;
+            + &quot;OR (course_number / 1000) = (?::integer / 1000)) &quot;
+            + &quot;AND (?::integer IS NULL OR credits = ?::integer) &quot;
+            + &quot;ORDER BY course_id&quot;;
+
+    /** SQL loading all prerequisite edges for a university. */
+    private static final String SQL_FIND_ALL_PREREQS =
+            &quot;SELECT course_id, prerequisite_course_id &quot;
+            + &quot;FROM course_prerequisite WHERE university_id = ? &quot;
+            + &quot;ORDER BY course_id, prerequisite_course_id&quot;;
+
+    /** SQL loading prerequisite edges for one course. */
+    private static final String SQL_FIND_COURSE_PREREQS =
+            &quot;SELECT prerequisite_course_id FROM course_prerequisite &quot;
+            + &quot;WHERE university_id = ? AND UPPER(course_id) = ? &quot;
+            + &quot;ORDER BY prerequisite_course_id&quot;;
+
+    /** SQL loading all offering patterns for a university. */
+    private static final String SQL_FIND_ALL_OFFERINGS =
+            &quot;SELECT course_id, semester FROM course_offering_pattern &quot;
+            + &quot;WHERE university_id = ? ORDER BY course_id, semester&quot;;
+
+    /** SQL loading offering patterns for one course. */
+    private static final String SQL_FIND_COURSE_OFFERINGS =
+            &quot;SELECT semester FROM course_offering_pattern &quot;
+            + &quot;WHERE university_id = ? AND UPPER(course_id) = ? &quot;
+            + &quot;ORDER BY semester&quot;;
+
+    /** SQL resolving exact or newest applicable degree program version. */
+    private static final String SQL_FIND_PROGRAM =
+            &quot;SELECT program_id, catalog_year, name, &quot;
+            + &quot;total_credits_required, min_passing_grade &quot;
+            + &quot;FROM degree_program WHERE university_id = ? &quot;
+            + &quot;AND UPPER(program_id) = ? &quot;
+            + &quot;AND (?::integer IS NULL OR catalog_year &lt;= ?::integer) &quot;
+            + &quot;ORDER BY catalog_year DESC LIMIT 1&quot;;
+
+    /** SQL loading degree program course requirements by kind. */
+    private static final String SQL_FIND_PROGRAM_REQS =
+            &quot;SELECT course_id, requirement_kind FROM degree_requirement &quot;
+            + &quot;WHERE university_id = ? AND UPPER(program_id) = ? &quot;
+            + &quot;AND catalog_year = ? ORDER BY course_id&quot;;
+
+    /** SQL ensuring default university row exists before upserts. */
+    private static final String SQL_ENSURE_UNIVERSITY =
+            &quot;INSERT INTO university (university_id, name, location) &quot;
+            + &quot;VALUES (?, 'Columbia University', NULL) &quot;
+            + &quot;ON CONFLICT (university_id) DO NOTHING&quot;;
+
+    /** SQL upserting a course record. */
+    private static final String SQL_UPSERT_COURSE =
+            &quot;INSERT INTO course (university_id, course_id, department, &quot;
+            + &quot;course_number, title, credits, min_passing_grade, &quot;
+            + &quot;description, meeting_times) &quot;
+            + &quot;VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) &quot;
+            + &quot;ON CONFLICT (university_id, course_id) DO UPDATE SET &quot;
+            + &quot;department = EXCLUDED.department, &quot;
+            + &quot;course_number = EXCLUDED.course_number, &quot;
+            + &quot;title = EXCLUDED.title, credits = EXCLUDED.credits, &quot;
+            + &quot;min_passing_grade = EXCLUDED.min_passing_grade, &quot;
+            + &quot;description = EXCLUDED.description, &quot;
+            + &quot;meeting_times = EXCLUDED.meeting_times&quot;;
+
+    /** SQL deleting existing course prerequisites before re-insert. */
+    private static final String SQL_DELETE_PREREQS =
+            &quot;DELETE FROM course_prerequisite &quot;
+            + &quot;WHERE university_id = ? AND course_id = ?&quot;;
+
+    /** SQL inserting a course prerequisite edge. */
+    private static final String SQL_INSERT_PREREQ =
+            &quot;INSERT INTO course_prerequisite &quot;
+            + &quot;(university_id, course_id, prerequisite_course_id) &quot;
+            + &quot;VALUES (?, ?, ?) ON CONFLICT DO NOTHING&quot;;
+
+    /** SQL deleting existing offering patterns before re-insert. */
+    private static final String SQL_DELETE_OFFERINGS =
+            &quot;DELETE FROM course_offering_pattern &quot;
+            + &quot;WHERE university_id = ? AND course_id = ?&quot;;
+
+    /** SQL inserting an offering pattern row. */
+    private static final String SQL_INSERT_OFFERING =
+            &quot;INSERT INTO course_offering_pattern &quot;
+            + &quot;(university_id, course_id, semester) &quot;
+            + &quot;VALUES (?, ?, ?) ON CONFLICT DO NOTHING&quot;;
+
+    /** SQL upserting a degree program version. */
+    private static final String SQL_UPSERT_PROGRAM =
+            &quot;INSERT INTO degree_program (university_id, program_id, &quot;
+            + &quot;catalog_year, name, total_credits_required, min_passing_grade) &quot;
+            + &quot;VALUES (?, ?, ?, ?, ?, ?) &quot;
+            + &quot;ON CONFLICT (university_id, program_id, catalog_year) &quot;
+            + &quot;DO UPDATE SET name = EXCLUDED.name, &quot;
+            + &quot;total_credits_required = EXCLUDED.total_credits_required, &quot;
+            + &quot;min_passing_grade = EXCLUDED.min_passing_grade&quot;;
+
+    /** SQL deleting degree requirement rows for a program version. */
+    private static final String SQL_DELETE_PROGRAM_REQS =
+            &quot;DELETE FROM degree_requirement WHERE university_id = ? &quot;
+            + &quot;AND program_id = ? AND catalog_year = ?&quot;;
+
+    /** SQL inserting a degree requirement mapping row. */
+    private static final String SQL_INSERT_PROGRAM_REQ =
+            &quot;INSERT INTO degree_requirement (university_id, program_id, &quot;
+            + &quot;catalog_year, course_id, requirement_kind) &quot;
+            + &quot;VALUES (?, ?, ?, ?, ?) &quot;
+            + &quot;ON CONFLICT (university_id, program_id, catalog_year, &quot;
+            + &quot;course_id) DO UPDATE SET &quot;
+            + &quot;requirement_kind = EXCLUDED.requirement_kind&quot;;
+
+    /** JDBC template executing parameterized SQL queries. */
+    private final JdbcTemplate jdbcTemplate;
+
+    /** Transaction template for atomic catalog writes. */
+    private final TransactionTemplate transactionTemplate;
+
+    /** Tenant university ID scoped in relational queries. */
+    private final String universityId;
+
+    /**
+     * Constructs PostgresCourseRepository with JDBC and transaction beans.
+     *
+     * @param jdbcTemplate JDBC template connected to PostgreSQL
+     * @param transactionTemplate programmatic transaction template
+     * @param universityId university identifier (default: columbia)
+     */
+    @SuppressFBWarnings(
+            value = &quot;EI_EXPOSE_REP2&quot;,
+            justification = &quot;Spring-managed singleton beans&quot;
+    )
+    public PostgresCourseRepository(
+            final JdbcTemplate jdbcTemplate,
+            final TransactionTemplate transactionTemplate,
+            @Value(&quot;${dina.university-id:columbia}&quot;) final String universityId
+<span class="fc" id="L188">    ) {</span>
+<span class="fc" id="L189">        this.jdbcTemplate = jdbcTemplate;</span>
+<span class="fc" id="L190">        this.transactionTemplate = transactionTemplate;</span>
+<span class="pc bpc" id="L191" title="1 of 4 branches missed.">        this.universityId = (universityId == null || universityId.isBlank())</span>
+<span class="fc" id="L192">                ? &quot;columbia&quot; : universityId.trim();</span>
+<span class="fc" id="L193">    }</span>
+
+    @Override
+    public List&lt;Course&gt; findAllCourses() {
+<span class="fc" id="L197">        final Map&lt;String, List&lt;String&gt;&gt; prereqs = loadAllPrereqs();</span>
+<span class="fc" id="L198">        final Map&lt;String, List&lt;String&gt;&gt; offerings = loadAllOfferings();</span>
+<span class="fc" id="L199">        return jdbcTemplate.query(</span>
+                SQL_FIND_ALL_COURSES,
+<span class="fc" id="L201">                ps -&gt; ps.setString(1, universityId),</span>
+<span class="fc" id="L202">                (rs, rowNum) -&gt; mapCourse(rs, prereqs, offerings));</span>
+    }
+
+    @Override
+    public Optional&lt;Course&gt; findCourseById(final String courseId) {
+<span class="fc bfc" id="L207" title="All 4 branches covered.">        if (courseId == null || courseId.isBlank()) {</span>
+<span class="fc" id="L208">            return Optional.empty();</span>
+        }
+<span class="fc" id="L210">        final String normId = courseId.trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L211">        final List&lt;String&gt; prereqs = jdbcTemplate.query(</span>
+                SQL_FIND_COURSE_PREREQS,
+                ps -&gt; {
+<span class="fc" id="L214">                    ps.setString(1, universityId);</span>
+<span class="fc" id="L215">                    ps.setString(2, normId);</span>
+<span class="fc" id="L216">                },</span>
+<span class="fc" id="L217">                (rs, rowNum) -&gt; rs.getString(&quot;prerequisite_course_id&quot;));</span>
+<span class="fc" id="L218">        final List&lt;String&gt; offerings = jdbcTemplate.query(</span>
+                SQL_FIND_COURSE_OFFERINGS,
+                ps -&gt; {
+<span class="fc" id="L221">                    ps.setString(1, universityId);</span>
+<span class="fc" id="L222">                    ps.setString(2, normId);</span>
+<span class="fc" id="L223">                },</span>
+<span class="fc" id="L224">                (rs, rowNum) -&gt; rs.getString(&quot;semester&quot;));</span>
+<span class="fc" id="L225">        final List&lt;Course&gt; rows = jdbcTemplate.query(</span>
+                SQL_FIND_COURSE_BY_ID,
+                ps -&gt; {
+<span class="fc" id="L228">                    ps.setString(1, universityId);</span>
+<span class="fc" id="L229">                    ps.setString(2, normId);</span>
+<span class="fc" id="L230">                },</span>
+<span class="fc" id="L231">                (rs, rowNum) -&gt; buildCourse(rs, prereqs, offerings));</span>
+<span class="pc bpc" id="L232" title="1 of 2 branches missed.">        return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));</span>
+    }
+
+    @Override
+    public List&lt;Course&gt; searchCourses(
+            final String department,
+            final Integer level,
+            final Integer credits,
+            final String term,
+            final String keyword
+    ) {
+<span class="pc bpc" id="L243" title="2 of 4 branches missed.">        final String normDept = (department == null || department.isBlank())</span>
+<span class="pc" id="L244">                ? null : department.trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L245">        final Map&lt;String, List&lt;String&gt;&gt; prereqs = loadAllPrereqs();</span>
+<span class="fc" id="L246">        final Map&lt;String, List&lt;String&gt;&gt; offerings = loadAllOfferings();</span>
+<span class="fc" id="L247">        final List&lt;Course&gt; candidates = jdbcTemplate.query(</span>
+                SQL_SEARCH_COURSES,
+                ps -&gt; {
+<span class="fc" id="L250">                    ps.setString(1, universityId);</span>
+<span class="fc" id="L251">                    ps.setObject(2, normDept, Types.VARCHAR);</span>
+<span class="fc" id="L252">                    ps.setObject(3, normDept, Types.VARCHAR);</span>
+<span class="fc" id="L253">                    ps.setObject(4, level, Types.INTEGER);</span>
+<span class="fc" id="L254">                    ps.setObject(5, level, Types.INTEGER);</span>
+<span class="fc" id="L255">                    ps.setObject(6, credits, Types.INTEGER);</span>
+<span class="fc" id="L256">                    ps.setObject(7, credits, Types.INTEGER);</span>
+<span class="fc" id="L257">                },</span>
+<span class="fc" id="L258">                (rs, rowNum) -&gt; mapCourse(rs, prereqs, offerings));</span>
+
+<span class="fc" id="L260">        final List&lt;Course&gt; filtered = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L261" title="All 2 branches covered.">        for (final Course course : candidates) {</span>
+<span class="fc bfc" id="L262" title="All 2 branches covered.">            if (matchesTermAndKeyword(course, term, keyword)) {</span>
+<span class="fc" id="L263">                filtered.add(course);</span>
+            }
+<span class="fc" id="L265">        }</span>
+<span class="fc" id="L266">        return filtered;</span>
+    }
+
+    @Override
+    public Optional&lt;DegreeProgram&gt; findProgramById(
+            final String programId,
+            final Integer catalogYear
+    ) {
+<span class="fc bfc" id="L274" title="All 4 branches covered.">        if (programId == null || programId.isBlank()) {</span>
+<span class="fc" id="L275">            return Optional.empty();</span>
+        }
+<span class="fc" id="L277">        final String normProgram =</span>
+<span class="fc" id="L278">                programId.trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L279">        final List&lt;DegreeProgram&gt; matches = jdbcTemplate.query(</span>
+                SQL_FIND_PROGRAM,
+                ps -&gt; {
+<span class="fc" id="L282">                    ps.setString(1, universityId);</span>
+<span class="fc" id="L283">                    ps.setString(2, normProgram);</span>
+<span class="fc" id="L284">                    ps.setObject(3, catalogYear, Types.INTEGER);</span>
+<span class="fc" id="L285">                    ps.setObject(4, catalogYear, Types.INTEGER);</span>
+<span class="fc" id="L286">                },</span>
+                (rs, rowNum) -&gt; {
+<span class="fc" id="L288">                    final String resolvedId = rs.getString(&quot;program_id&quot;);</span>
+<span class="fc" id="L289">                    final int resolvedYear = rs.getInt(&quot;catalog_year&quot;);</span>
+<span class="fc" id="L290">                    final List&lt;String&gt; required = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L291">                    final List&lt;String&gt; electives = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L292">                    loadProgramRequirements(</span>
+                            resolvedId, resolvedYear, required, electives);
+<span class="fc" id="L294">                    return new DegreeProgram(</span>
+                            resolvedId,
+<span class="fc" id="L296">                            rs.getString(&quot;name&quot;),</span>
+                            resolvedYear,
+<span class="fc" id="L298">                            rs.getInt(&quot;total_credits_required&quot;),</span>
+                            required,
+                            electives,
+<span class="fc" id="L301">                            rs.getString(&quot;min_passing_grade&quot;));</span>
+                });
+<span class="fc bfc" id="L303" title="All 2 branches covered.">        return matches.isEmpty()</span>
+<span class="fc" id="L304">                ? Optional.empty() : Optional.of(matches.get(0));</span>
+    }
+
+    @Override
+    public void saveCourse(final Course course) {
+<span class="pc bpc" id="L309" title="1 of 4 branches missed.">        if (course == null || course.getCourseId() == null</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">                || course.getCourseId().isBlank()) {</span>
+<span class="fc" id="L311">            return;</span>
+        }
+<span class="fc" id="L313">        final String normId =</span>
+<span class="fc" id="L314">                course.getCourseId().trim().toUpperCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L315" title="1 of 2 branches missed.">        final String dept = course.getDepartment() == null</span>
+<span class="pc" id="L316">                ? &quot;&quot; : course.getDepartment().trim().toUpperCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L317" title="1 of 2 branches missed.">        final String minGrade = (course.getMinPassingGrade() == null</span>
+<span class="pc bpc" id="L318" title="1 of 2 branches missed.">                || course.getMinPassingGrade().isBlank())</span>
+<span class="pc" id="L319">                ? &quot;C-&quot; : course.getMinPassingGrade().trim();</span>
+<span class="fc" id="L320">        final String[] times = course.getMeetingTimes().toArray(new String[0]);</span>
+
+<span class="fc" id="L322">        transactionTemplate.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L323">            jdbcTemplate.update(SQL_ENSURE_UNIVERSITY, universityId);</span>
+<span class="fc" id="L324">            jdbcTemplate.update(SQL_UPSERT_COURSE, ps -&gt; {</span>
+<span class="fc" id="L325">                ps.setString(1, universityId);</span>
+<span class="fc" id="L326">                ps.setString(2, normId);</span>
+<span class="fc" id="L327">                ps.setString(3, dept);</span>
+<span class="fc" id="L328">                ps.setInt(4, course.getCourseNumber());</span>
+<span class="fc" id="L329">                ps.setString(5, course.getTitle());</span>
+<span class="fc" id="L330">                ps.setInt(6, course.getCredits());</span>
+<span class="fc" id="L331">                ps.setString(7, minGrade);</span>
+<span class="fc" id="L332">                ps.setString(8, course.getDescription());</span>
+<span class="fc" id="L333">                final Array sqlArr =</span>
+<span class="fc" id="L334">                        ps.getConnection().createArrayOf(&quot;text&quot;, times);</span>
+<span class="fc" id="L335">                ps.setArray(9, sqlArr);</span>
+<span class="fc" id="L336">            });</span>
+
+<span class="fc" id="L338">            jdbcTemplate.update(SQL_DELETE_PREREQS, universityId, normId);</span>
+<span class="fc bfc" id="L339" title="All 2 branches covered.">            for (final String prereq : course.getPrerequisites()) {</span>
+<span class="pc bpc" id="L340" title="2 of 4 branches missed.">                if (prereq != null &amp;&amp; !prereq.isBlank()) {</span>
+<span class="fc" id="L341">                    jdbcTemplate.update(SQL_INSERT_PREREQ, universityId, normId,</span>
+<span class="fc" id="L342">                            prereq.trim().toUpperCase(Locale.ROOT));</span>
+                }
+<span class="fc" id="L344">            }</span>
+
+<span class="fc" id="L346">            jdbcTemplate.update(SQL_DELETE_OFFERINGS, universityId, normId);</span>
+<span class="fc bfc" id="L347" title="All 2 branches covered.">            for (final String sem : course.getSemestersOffered()) {</span>
+<span class="pc bpc" id="L348" title="2 of 4 branches missed.">                if (sem != null &amp;&amp; !sem.isBlank()) {</span>
+<span class="fc" id="L349">                    jdbcTemplate.update(SQL_INSERT_OFFERING, universityId,</span>
+<span class="fc" id="L350">                            normId, sem.trim().toUpperCase(Locale.ROOT));</span>
+                }
+<span class="fc" id="L352">            }</span>
+<span class="fc" id="L353">        });</span>
+<span class="fc" id="L354">    }</span>
+
+    @Override
+    public void saveProgram(final DegreeProgram program) {
+<span class="pc bpc" id="L358" title="1 of 4 branches missed.">        if (program == null || program.getProgramId() == null</span>
+<span class="fc bfc" id="L359" title="All 2 branches covered.">                || program.getProgramId().isBlank()) {</span>
+<span class="fc" id="L360">            return;</span>
+        }
+<span class="fc" id="L362">        final String normProgram =</span>
+<span class="fc" id="L363">                program.getProgramId().trim().toUpperCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L364" title="1 of 2 branches missed.">        final String minGrade = (program.getMinPassingGrade() == null</span>
+<span class="pc bpc" id="L365" title="1 of 2 branches missed.">                || program.getMinPassingGrade().isBlank())</span>
+<span class="pc" id="L366">                ? &quot;C-&quot; : program.getMinPassingGrade().trim();</span>
+
+<span class="fc" id="L368">        transactionTemplate.executeWithoutResult(status -&gt; {</span>
+<span class="fc" id="L369">            jdbcTemplate.update(SQL_ENSURE_UNIVERSITY, universityId);</span>
+<span class="fc" id="L370">            jdbcTemplate.update(SQL_UPSERT_PROGRAM,</span>
+                    universityId,
+                    normProgram,
+<span class="fc" id="L373">                    program.getCatalogYear(),</span>
+<span class="fc" id="L374">                    program.getProgramName(),</span>
+<span class="fc" id="L375">                    program.getTotalCreditsRequired(),</span>
+                    minGrade);
+
+<span class="fc" id="L378">            jdbcTemplate.update(SQL_DELETE_PROGRAM_REQS,</span>
+<span class="fc" id="L379">                    universityId, normProgram, program.getCatalogYear());</span>
+<span class="fc bfc" id="L380" title="All 2 branches covered.">            for (final String courseId : program.getRequiredCourseIds()) {</span>
+<span class="pc bpc" id="L381" title="2 of 4 branches missed.">                if (courseId != null &amp;&amp; !courseId.isBlank()) {</span>
+<span class="fc" id="L382">                    jdbcTemplate.update(SQL_INSERT_PROGRAM_REQ,</span>
+                            universityId, normProgram,
+<span class="fc" id="L384">                            program.getCatalogYear(),</span>
+<span class="fc" id="L385">                            courseId.trim().toUpperCase(Locale.ROOT),</span>
+                            &quot;REQUIRED&quot;);
+                }
+<span class="fc" id="L388">            }</span>
+<span class="fc bfc" id="L389" title="All 2 branches covered.">            for (final String courseId : program.getElectiveCourseIds()) {</span>
+<span class="pc bpc" id="L390" title="2 of 4 branches missed.">                if (courseId != null &amp;&amp; !courseId.isBlank()) {</span>
+<span class="fc" id="L391">                    jdbcTemplate.update(SQL_INSERT_PROGRAM_REQ,</span>
+                            universityId, normProgram,
+<span class="fc" id="L393">                            program.getCatalogYear(),</span>
+<span class="fc" id="L394">                            courseId.trim().toUpperCase(Locale.ROOT),</span>
+                            &quot;ELECTIVE&quot;);
+                }
+<span class="fc" id="L397">            }</span>
+<span class="fc" id="L398">        });</span>
+<span class="fc" id="L399">    }</span>
+
+    private Map&lt;String, List&lt;String&gt;&gt; loadAllPrereqs() {
+<span class="fc" id="L402">        final Map&lt;String, List&lt;String&gt;&gt; map = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L403">        jdbcTemplate.query(</span>
+                SQL_FIND_ALL_PREREQS,
+<span class="fc" id="L405">                ps -&gt; ps.setString(1, universityId),</span>
+                rs -&gt; {
+<span class="fc" id="L407">                    final String cid = rs.getString(&quot;course_id&quot;);</span>
+<span class="fc" id="L408">                    final String pid = rs.getString(&quot;prerequisite_course_id&quot;);</span>
+<span class="fc" id="L409">                    map.computeIfAbsent(cid, k -&gt; new ArrayList&lt;&gt;()).add(pid);</span>
+<span class="fc" id="L410">                });</span>
+<span class="fc" id="L411">        return map;</span>
+    }
+
+    private Map&lt;String, List&lt;String&gt;&gt; loadAllOfferings() {
+<span class="fc" id="L415">        final Map&lt;String, List&lt;String&gt;&gt; map = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L416">        jdbcTemplate.query(</span>
+                SQL_FIND_ALL_OFFERINGS,
+<span class="fc" id="L418">                ps -&gt; ps.setString(1, universityId),</span>
+                rs -&gt; {
+<span class="fc" id="L420">                    final String cid = rs.getString(&quot;course_id&quot;);</span>
+<span class="fc" id="L421">                    final String sem = rs.getString(&quot;semester&quot;);</span>
+<span class="fc" id="L422">                    map.computeIfAbsent(cid, k -&gt; new ArrayList&lt;&gt;()).add(sem);</span>
+<span class="fc" id="L423">                });</span>
+<span class="fc" id="L424">        return map;</span>
+    }
+
+    private void loadProgramRequirements(
+            final String programId,
+            final int catalogYear,
+            final List&lt;String&gt; required,
+            final List&lt;String&gt; electives
+    ) {
+<span class="fc" id="L433">        final String normProgram =</span>
+<span class="fc" id="L434">                programId.trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L435">        jdbcTemplate.query(</span>
+                SQL_FIND_PROGRAM_REQS,
+                ps -&gt; {
+<span class="fc" id="L438">                    ps.setString(1, universityId);</span>
+<span class="fc" id="L439">                    ps.setString(2, normProgram);</span>
+<span class="fc" id="L440">                    ps.setInt(3, catalogYear);</span>
+<span class="fc" id="L441">                },</span>
+                rs -&gt; {
+<span class="fc" id="L443">                    final String cid = rs.getString(&quot;course_id&quot;);</span>
+<span class="fc" id="L444">                    final String kind = rs.getString(&quot;requirement_kind&quot;);</span>
+<span class="fc bfc" id="L445" title="All 2 branches covered.">                    if (&quot;ELECTIVE&quot;.equalsIgnoreCase(kind)) {</span>
+<span class="fc" id="L446">                        electives.add(cid);</span>
+                    } else {
+<span class="fc" id="L448">                        required.add(cid);</span>
+                    }
+<span class="fc" id="L450">                });</span>
+<span class="fc" id="L451">    }</span>
+
+    private Course mapCourse(
+            final ResultSet rs,
+            final Map&lt;String, List&lt;String&gt;&gt; prereqs,
+            final Map&lt;String, List&lt;String&gt;&gt; offerings
+    ) throws SQLException {
+<span class="fc" id="L458">        final String cid = rs.getString(&quot;course_id&quot;);</span>
+<span class="fc" id="L459">        return buildCourse(</span>
+                rs,
+<span class="fc" id="L461">                prereqs.getOrDefault(cid, List.of()),</span>
+<span class="fc" id="L462">                offerings.getOrDefault(cid, List.of()));</span>
+    }
+
+    private Course buildCourse(
+            final ResultSet rs,
+            final List&lt;String&gt; prereqs,
+            final List&lt;String&gt; offerings
+    ) throws SQLException {
+<span class="fc" id="L470">        final List&lt;String&gt; meetingTimes = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L471">        final Array arr = rs.getArray(&quot;meeting_times&quot;);</span>
+<span class="pc bpc" id="L472" title="1 of 2 branches missed.">        if (arr != null) {</span>
+<span class="fc" id="L473">            final Object raw = arr.getArray();</span>
+<span class="pc bpc" id="L474" title="1 of 2 branches missed.">            if (raw instanceof String[]) {</span>
+<span class="fc" id="L475">                meetingTimes.addAll(Arrays.asList((String[]) raw));</span>
+<span class="nc bnc" id="L476" title="All 2 branches missed.">            } else if (raw instanceof Object[]) {</span>
+<span class="nc bnc" id="L477" title="All 2 branches missed.">                for (final Object item : (Object[]) raw) {</span>
+<span class="nc bnc" id="L478" title="All 2 branches missed.">                    if (item != null) {</span>
+<span class="nc" id="L479">                        meetingTimes.add(item.toString());</span>
+                    }
+                }
+            }
+        }
+<span class="fc" id="L484">        return new Course(</span>
+<span class="fc" id="L485">                rs.getString(&quot;course_id&quot;),</span>
+<span class="fc" id="L486">                rs.getString(&quot;department&quot;),</span>
+<span class="fc" id="L487">                rs.getInt(&quot;course_number&quot;),</span>
+<span class="fc" id="L488">                rs.getString(&quot;title&quot;),</span>
+<span class="fc" id="L489">                rs.getInt(&quot;credits&quot;),</span>
+                prereqs
+<span class="fc" id="L491">        ).withSemestersOffered(offerings)</span>
+<span class="fc" id="L492">         .withMeetingTimes(meetingTimes)</span>
+<span class="fc" id="L493">         .withMinPassingGrade(rs.getString(&quot;min_passing_grade&quot;))</span>
+<span class="fc" id="L494">         .withDescription(rs.getString(&quot;description&quot;));</span>
+    }
+
+    private boolean matchesTermAndKeyword(
+            final Course course,
+            final String term,
+            final String keyword
+    ) {
+<span class="pc bpc" id="L502" title="2 of 4 branches missed.">        if (term != null &amp;&amp; !term.isBlank()) {</span>
+<span class="fc" id="L503">            final String normalizedTerm =</span>
+<span class="fc" id="L504">                    term.trim().toUpperCase(Locale.ROOT);</span>
+<span class="fc" id="L505">            boolean offered = false;</span>
+<span class="pc bpc" id="L506" title="1 of 2 branches missed.">            for (final String sem : course.getSemestersOffered()) {</span>
+<span class="pc bpc" id="L507" title="1 of 2 branches missed.">                if (normalizedTerm.contains(sem)</span>
+<span class="nc bnc" id="L508" title="All 2 branches missed.">                        || sem.contains(normalizedTerm)) {</span>
+<span class="fc" id="L509">                    offered = true;</span>
+<span class="fc" id="L510">                    break;</span>
+                }
+<span class="nc" id="L512">            }</span>
+<span class="pc bpc" id="L513" title="1 of 2 branches missed.">            if (!offered) {</span>
+<span class="nc" id="L514">                return false;</span>
+            }
+        }
+<span class="pc bpc" id="L517" title="2 of 4 branches missed.">        if (keyword != null &amp;&amp; !keyword.isBlank()) {</span>
+<span class="fc" id="L518">            final String lower = keyword.trim().toLowerCase(Locale.ROOT);</span>
+<span class="pc bpc" id="L519" title="1 of 2 branches missed.">            final boolean titleMatch = course.getTitle() != null</span>
+<span class="fc" id="L520">                    &amp;&amp; course.getTitle().toLowerCase(Locale.ROOT)</span>
+<span class="fc bfc" id="L521" title="All 2 branches covered.">                            .contains(lower);</span>
+<span class="pc bpc" id="L522" title="1 of 2 branches missed.">            final boolean descMatch = course.getDescription() != null</span>
+<span class="fc" id="L523">                    &amp;&amp; course.getDescription().toLowerCase(Locale.ROOT)</span>
+<span class="fc bfc" id="L524" title="All 2 branches covered.">                            .contains(lower);</span>
+<span class="pc bpc" id="L525" title="1 of 2 branches missed.">            final boolean idMatch = course.getCourseId() != null</span>
+<span class="fc" id="L526">                    &amp;&amp; course.getCourseId().toLowerCase(Locale.ROOT)</span>
+<span class="pc bpc" id="L527" title="1 of 2 branches missed.">                            .contains(lower);</span>
+<span class="pc bpc" id="L528" title="2 of 6 branches missed.">            return titleMatch || descMatch || idMatch;</span>
+        }
+<span class="nc" id="L530">        return true;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

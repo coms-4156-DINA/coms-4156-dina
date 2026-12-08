@@ -39,7 +39,8 @@ public final class CourseController {
      * @param credits optional credits filter
      * @param term optional term filter
      * @param keyword optional keyword search
-     * @return list of matching courses
+     * @return list of matching courses, or 400 BAD REQUEST
+     * 
      */
     @GetMapping
     public ResponseEntity&lt;List&lt;Course&gt;&gt; getCourses(
@@ -49,9 +50,16 @@ public final class CourseController {
             @RequestParam(required = false) final String term,
             @RequestParam(required = false) final String keyword
     ) {
-<span class="fc" id="L52">        final List&lt;Course&gt; matches = courseService.searchCourses(</span>
-                department, level, credits, term, keyword);
-<span class="fc" id="L54">        return ResponseEntity.ok(matches);</span>
+
+        try {
+<span class="fc" id="L55">            final List&lt;Course&gt; matches = courseService.searchCourses(</span>
+                    department, level, credits, term, keyword);
+<span class="fc" id="L57">            return ResponseEntity.ok(matches);</span>
+
+<span class="fc" id="L59">        } catch (final IllegalArgumentException e) {</span>
+<span class="fc" id="L60">            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();</span>
+        }
+
     }
 
     /**
@@ -62,13 +70,15 @@ public final class CourseController {
      */
     @GetMapping(&quot;/{courseId}&quot;)
     public ResponseEntity&lt;Course&gt; getCourseById(
-            @PathVariable final String courseId
+        @PathVariable final String courseId
     ) {
-<span class="fc" id="L67">        final Optional&lt;Course&gt; optCourse =</span>
-<span class="fc" id="L68">                courseService.getCourseById(courseId);</span>
-<span class="fc" id="L69">        return optCourse.map(ResponseEntity::ok)</span>
-<span class="fc" id="L70">                .orElseGet(() -&gt; ResponseEntity.status(</span>
-<span class="fc" id="L71">                        HttpStatus.NOT_FOUND).build());</span>
+        
+<span class="fc" id="L76">        final Optional&lt;Course&gt; optCourse =</span>
+<span class="fc" id="L77">                courseService.getCourseById(courseId);</span>
+                
+<span class="fc" id="L79">        return optCourse.map(ResponseEntity::ok)</span>
+<span class="fc" id="L80">                .orElseGet(() -&gt; ResponseEntity.status(</span>
+<span class="fc" id="L81">                        HttpStatus.NOT_FOUND).build());</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
