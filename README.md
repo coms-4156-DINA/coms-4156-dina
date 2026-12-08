@@ -538,7 +538,8 @@ The service will start on port `8080`. Verify with `curl http://localhost:8080/c
 
 ### Run the local PostgreSQL migrations
 
-Start PostgreSQL, apply `V1`–`V3` Flyway migrations, and run DINA connected to PostgreSQL:
+Start PostgreSQL, apply `V1`–`V4` Flyway migrations, and run DINA connected
+to PostgreSQL:
 ```bash
 docker compose up -d db
 docker compose run --rm migrate migrate
@@ -552,8 +553,10 @@ user, and password to `dina` for local development only. Set `POSTGRES_DB`,
 `POSTGRES_USER`, or `POSTGRES_PASSWORD` to use other local values.
 
 Run `./scripts/verify-db-migrations.sh` to apply migrations twice and check
-the academic fixture counts (`1|10|10|20|3|21`) and idempotent rows. External
-PostgreSQL integration tests run automatically against `DINA_POSTGRES_URL` (or
+the academic fixture counts (`1|50|10|60|3|21`) and idempotent rows. The
+additional 20 MS and 20 BS catalog records use mock descriptions and semester
+offerings; degree requirement entries are unchanged. External PostgreSQL
+integration tests run automatically against `DINA_POSTGRES_URL` (or
 `127.0.0.1:5433` if running).
 
 ### Run Unit Tests

@@ -45,7 +45,7 @@ second=$(docker compose exec -T db sh -c \
     'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F "|" -c "$1"' \
     sh "$snapshot_sql")
 
-expected_counts='1|10|10|20|3|21'
+expected_counts='1|50|10|60|3|21'
 first_counts=${first%|*}
 if [[ "$first_counts" != "$expected_counts" ]]; then
     printf 'Fixture counts differ. Expected %s, got %s.\n' \
