@@ -30,10 +30,10 @@ The service maintains its own persistent datastore containing:
 | # | Operation | Method & Path |
 |---|-----------|---------------|
 | 1 | Search and retrieve courses | `GET /courses` |
-| 2 | Validate a proposed semester schedule | `GET /plans/validate` |
+| 2 | Validate a proposed semester schedule | `POST /plans/validation` |
 | 3 | Calculate degree progress | `POST /degree-audit` |
-| 4 | Generate a valid semester plan | `POST /plans/generate` |
-| 5 | Compare alternative plans | `GET /plans/compare` |
+| 4 | Generate a valid semester plan | `POST /plans/generation` |
+| 5 | Compare alternative plans | `POST /plans/comparison` |
 | 6 | Retrieve degree requirements | `GET /programs/{programId}/requirements` |
 
 ### 1. Search and Retrieve Courses — `GET /courses`
@@ -42,7 +42,7 @@ The service maintains its own persistent datastore containing:
 - **Processing:** Searches the course catalog and filters results using the criteria.
 - **Output:** List of matching courses with course IDs, titles, credits, prerequisites, and general information.
 
-### 2. Validate a Proposed Semester Schedule — `GET /plans/validate`
+### 2. Validate a Proposed Semester Schedule — `POST /plans/validation`
 
 - **Input:** List of course IDs, completed courses, current enrollment, and target term.
 - **Processing:** Checks prerequisite eligibility, credit limits, duplicate courses, known meeting-time conflicts, and any configured restrictions.
@@ -54,13 +54,13 @@ The service maintains its own persistent datastore containing:
 - **Processing:** Maps completed courses to degree requirements, accounts for required credits and categories, and identifies outstanding requirements.
 - **Output:** Completed requirements, remaining requirements, credits earned toward the degree, and courses or categories still needed.
 
-### 4. Generate a Valid Semester Plan — `POST /plans/generate`
+### 4. Generate a Valid Semester Plan — `POST /plans/generation`
 
 - **Input:** Completed courses, degree requirements, number of semesters remaining, target credit range, and optional preferences (e.g., preferred departments or course loads).
 - **Processing:** Uses prerequisite relationships, remaining requirements, course offerings, and scheduling constraints to construct feasible semester-by-semester plans.
 - **Output:** One or more valid candidate plans, with courses grouped by semester and any unsatisfied constraints or limitations explained.
 
-### 5. Compare Alternative Plans — `GET /plans/compare`
+### 5. Compare Alternative Plans — `POST /plans/comparison`
 
 - **Input:** Two or more candidate plans and optional comparison criteria (e.g., credit distribution, number of remaining requirements satisfied, or schedule conflicts).
 - **Processing:** Evaluates each plan against the same constraints and calculates comparable metrics.

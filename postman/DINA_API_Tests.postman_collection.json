@@ -2,7 +2,7 @@
 	"info": {
 		"_postman_id": "dina-api-test-suite-v1",
 		"name": "DINA Academic Planning Service Test Suite",
-		"description": "Automated Postman test suite exercising endpoints for DINA: GET /courses, POST /plans/validate, POST /plans/generate, POST /plans/compare, POST /degree-audit, and GET /programs/{id}/requirements.",
+		"description": "Automated Postman test suite exercising endpoints for DINA: GET /courses, POST /plans/validation, POST /plans/generation, POST /plans/comparison, POST /degree-audit, and GET /programs/{id}/requirements.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"item": [
@@ -139,7 +139,7 @@
 					"raw": "{\n    \"courseIds\": [\"COMSW3134\"],\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"SPRING2026\", \"grade\": \"A\", \"credits\": 3}\n    ],\n    \"targetTerm\": \"FALL2026\"\n}"
 				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/validate",
+					"raw": "{{baseUrl}}/plans/validation",
 					"host": ["{{baseUrl}}"],
 					"path": ["plans", "validate"]
 				}
@@ -175,7 +175,7 @@
 					"raw": "{\n    \"courseIds\": [\"COMSW4156\", \"COMSW1004\"],\n    \"completedCourses\": [],\n    \"targetTerm\": \"FALL2026\"\n}"
 				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/validate",
+					"raw": "{{baseUrl}}/plans/validation",
 					"host": ["{{baseUrl}}"],
 					"path": ["plans", "validate"]
 				}
@@ -348,7 +348,7 @@
 					"raw": "{\n    \"programId\": \"CS_BS\",\n    \"catalogYear\": 2026,\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2026\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3203\", \"term\": \"SPRING2026\", \"grade\": \"A\", \"credits\": 4},\n        {\"courseId\": \"COMSW3827\", \"term\": \"SPRING2026\", \"grade\": \"A\", \"credits\": 3}\n    ],\n    \"semestersRemaining\": 3,\n    \"startTerm\": \"FALL2026\",\n    \"minCreditsPerSemester\": 3,\n    \"maxCreditsPerSemester\": 12,\n    \"preferredDepartments\": [\"MATH\"],\n    \"courseLoad\": \"BALANCED\",\n    \"maxPlans\": 3\n}"
 				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/generate",
+					"raw": "{{baseUrl}}/plans/generation",
 					"host": ["{{baseUrl}}"],
 					"path": ["plans", "generate"]
 				}
@@ -390,7 +390,7 @@
 					"raw": "{\n    \"programId\": \"CS_BS\",\n    \"catalogYear\": 2026,\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2026\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3203\", \"term\": \"SPRING2026\", \"grade\": \"A\", \"credits\": 4},\n        {\"courseId\": \"COMSW3827\", \"term\": \"SPRING2026\", \"grade\": \"A\", \"credits\": 3}\n    ],\n    \"plans\": {{generatedPlans}}\n}"
 				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/compare",
+					"raw": "{{baseUrl}}/plans/comparison",
 					"host": ["{{baseUrl}}"],
 					"path": ["plans", "compare"]
 				}
@@ -429,7 +429,7 @@
 					"raw": "{\n    \"programId\": \"CS_MS\",\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2023\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3157\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 4},\n        {\"courseId\": \"COMSW3827\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"TRANSFER_1\", \"term\": \"SPRING2025\", \"grade\": \"A\", \"credits\": 11}\n    ],\n    \"semestersRemaining\": 2,\n    \"maxCreditsPerSemester\": 12\n}"
 				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/generate",
+					"raw": "{{baseUrl}}/plans/generation",
 					"host": ["{{baseUrl}}"],
 					"path": ["plans", "generate"]
 				}
@@ -465,7 +465,7 @@
 					"raw": "{\n    \"programId\": \"CS_BS\",\n    \"semestersRemaining\": 0\n}"
 				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/generate",
+					"raw": "{{baseUrl}}/plans/generation",
 					"host": ["{{baseUrl}}"],
 					"path": ["plans", "generate"]
 				}
@@ -496,7 +496,7 @@
 					"raw": "{\n    \"programId\": \"CIVIL_ENG\",\n    \"semestersRemaining\": 2\n}"
 				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/generate",
+					"raw": "{{baseUrl}}/plans/generation",
 					"host": ["{{baseUrl}}"],
 					"path": ["plans", "generate"]
 				}
@@ -530,7 +530,7 @@
 					"raw": "{\n    \"programId\": \"CS_MS\",\n    \"catalogYear\": 2026,\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3157\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 4}\n    ],\n    \"plans\": [\n        {\"planId\": \"SEQUENCED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4156\"]},\n            {\"term\": \"SPRING2027\", \"courseIds\": [\"COMSW4118\", \"COMSW4701\"]}\n        ]},\n        {\"planId\": \"RUSHED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4118\", \"COMSW4156\", \"COMSW4701\"]}\n        ]}\n    ]\n}"
 				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/compare",
+					"raw": "{{baseUrl}}/plans/comparison",
 					"host": [
 						"{{baseUrl}}"
 					],
@@ -600,7 +600,7 @@
 					"raw": "{\n    \"programId\": \"CS_MS\",\n    \"catalogYear\": 2026,\n    \"criteria\": [\"credit_balance\"],\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3157\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 4}\n    ],\n    \"plans\": [\n        {\"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4156\"]},\n            {\"term\": \"SPRING2027\", \"courseIds\": [\"COMSW4118\", \"COMSW4701\"]}\n        ]},\n        {\"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4118\", \"COMSW4156\", \"COMSW4701\"]}\n        ]}\n    ]\n}"
 				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/compare",
+					"raw": "{{baseUrl}}/plans/comparison",
 					"host": [
 						"{{baseUrl}}"
 					],
@@ -649,7 +649,7 @@
 					"raw": "{\n    \"programId\": \"CS_MS\",\n    \"catalogYear\": 2026,\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3157\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 4}\n    ],\n    \"plans\": [\n        {\"planId\": \"SEQUENCED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4156\"]},\n            {\"term\": \"SPRING2027\", \"courseIds\": [\"COMSW4118\", \"COMSW4701\"]}\n        ]}\n    ]\n}"
 				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/compare",
+					"raw": "{{baseUrl}}/plans/comparison",
 					"host": [
 						"{{baseUrl}}"
 					],
@@ -688,7 +688,7 @@
 					"raw": "{\n    \"programId\": \"CS_MS\",\n    \"catalogYear\": 2026,\n    \"criteria\": [\"COST\"],\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3157\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 4}\n    ],\n    \"plans\": [\n        {\"planId\": \"SEQUENCED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4156\"]},\n            {\"term\": \"SPRING2027\", \"courseIds\": [\"COMSW4118\", \"COMSW4701\"]}\n        ]},\n        {\"planId\": \"RUSHED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4118\", \"COMSW4156\", \"COMSW4701\"]}\n        ]}\n    ]\n}"
 				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/compare",
+					"raw": "{{baseUrl}}/plans/comparison",
 					"host": [
 						"{{baseUrl}}"
 					],
@@ -727,7 +727,7 @@
 					"raw": "{\n    \"programId\": \"CIVIL_ENG\",\n    \"catalogYear\": 2026,\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3157\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 4}\n    ],\n    \"plans\": [\n        {\"planId\": \"SEQUENCED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4156\"]},\n            {\"term\": \"SPRING2027\", \"courseIds\": [\"COMSW4118\", \"COMSW4701\"]}\n        ]},\n        {\"planId\": \"RUSHED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4118\", \"COMSW4156\", \"COMSW4701\"]}\n        ]}\n    ]\n}"
 				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/compare",
+					"raw": "{{baseUrl}}/plans/comparison",
 					"host": [
 						"{{baseUrl}}"
 					],
@@ -766,7 +766,7 @@
 					"raw": "{\n    \"programId\": \"CS_BS\",\n    \"catalogYear\": 2020,\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2024\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3134\", \"term\": \"SPRING2025\", \"grade\": \"A\", \"credits\": 3},\n        {\"courseId\": \"COMSW3157\", \"term\": \"FALL2025\", \"grade\": \"A\", \"credits\": 4}\n    ],\n    \"plans\": [\n        {\"planId\": \"SEQUENCED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4156\"]},\n            {\"term\": \"SPRING2027\", \"courseIds\": [\"COMSW4118\", \"COMSW4701\"]}\n        ]},\n        {\"planId\": \"RUSHED\", \"semesters\": [\n            {\"term\": \"FALL2026\", \"courseIds\": [\"COMSW3827\", \"COMSW4118\", \"COMSW4156\", \"COMSW4701\"]}\n        ]}\n    ]\n}"
 				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/compare",
+					"raw": "{{baseUrl}}/plans/comparison",
 					"host": [
 						"{{baseUrl}}"
 					],
@@ -805,7 +805,7 @@
 					"raw": "{\n    \"courseIds\": [\"COMSW1004\", \"COMSW3134\"],\n    \"completedCourses\": [\n        {\"courseId\": \"COMSW1004\", \"term\": \"FALL2025\", \"grade\": \"F\", \"credits\": 3}\n    ],\n    \"targetTerm\": \"FALL2026\"\n}"
 				},
 				"url": {
-					"raw": "{{baseUrl}}/plans/validate",
+					"raw": "{{baseUrl}}/plans/validation",
 					"host": [
 						"{{baseUrl}}"
 					],

@@ -5,10 +5,11 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Response payload for Operation 4 ({@code POST /plans/generate}), returning
+ * Response payload for Operation 4 ({@code POST /plans/generation}), returning
  * valid candidate plans in {@link CandidatePlan} / {@link PlanSemester} format
- * for direct interoperability with Operation 5 ({@code POST /plans/compare}),
- * along with explanations for any unsatisfied constraints or limitations.
+ * for direct interoperability with Operation 5
+ * ({@code POST /plans/comparison}), and explanations for unsatisfied
+ * constraints or limitations.
  */
 public final class PlanGenerationResult {
 

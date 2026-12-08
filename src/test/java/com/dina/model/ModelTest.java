@@ -376,9 +376,9 @@ public final class ModelTest {
     @Test
     public void testClientTrackingModels() {
         final ClientRequestEntry entry = new ClientRequestEntry(
-                "POST", "/plans/validate", 200, "2026-12-07T00:00:00Z");
+                "POST", "/plans/validation", 200, "2026-12-07T00:00:00Z");
         assertEquals("POST", entry.getHttpMethod());
-        assertEquals("/plans/validate", entry.getEndpoint());
+        assertEquals("/plans/validation", entry.getEndpoint());
         assertEquals(200, entry.getStatusCode());
         assertEquals("2026-12-07T00:00:00Z", entry.getRecordedAt());
 

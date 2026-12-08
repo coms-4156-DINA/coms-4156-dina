@@ -58,7 +58,7 @@ public final class PlanControllerTest {
     private PlanGenerationService planGenerationService;
 
     /**
-     * Tests POST /plans/validate with JSON body.
+     * Tests POST /plans/validation with JSON body.
      *
      * @throws Exception if request fails
      */
@@ -77,7 +77,7 @@ public final class PlanControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/plans/validate")
+        mockMvc.perform(post("/plans/validation")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isOk())
@@ -90,13 +90,13 @@ public final class PlanControllerTest {
     // -------------------------------------------------------------------------
 
     /**
-     * Tests GET /plans/validate is no longer supported.
+     * Tests GET /plans/validation is no longer supported.
      *
      * @throws Exception if request fails
      */
     @Test
     public void testValidateGetNotSupported() throws Exception {
-        mockMvc.perform(get("/plans/validate")
+        mockMvc.perform(get("/plans/validation")
                         .param("courseIds", "COMSW4156")
                         .param("targetTerm", "FALL2026"))
                 .andExpect(status().isMethodNotAllowed());
@@ -128,7 +128,7 @@ public final class PlanControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/plans/validate")
+        mockMvc.perform(post("/plans/validation")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isOk());
@@ -160,7 +160,7 @@ public final class PlanControllerTest {
         when(planValidationService.validateSchedule(any())).thenReturn(
                 new ScheduleValidationResult(false, 3, List.of(issue)));
 
-        mockMvc.perform(post("/plans/validate")
+        mockMvc.perform(post("/plans/validation")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"courseIds\": [\"COMSW3134\"]}"))
                 .andExpect(status().isOk())
@@ -185,7 +185,7 @@ public final class PlanControllerTest {
      */
     @Test
     public void testValidatePostMalformedJson() throws Exception {
-        mockMvc.perform(post("/plans/validate")
+        mockMvc.perform(post("/plans/validation")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"courseIds\": [\"COMSW1004\""))
                 .andExpect(status().isBadRequest());
@@ -194,7 +194,7 @@ public final class PlanControllerTest {
     }
 
     // -------------------------------------------------------------------------
-    // [AI-Assisted: Claude Opus 5.5] POST /plans/compare tests
+    // [AI-Assisted: Claude Opus 5.5] POST /plans/comparison tests
     // -------------------------------------------------------------------------
 
     /** A well-formed two-plan comparison payload. */
@@ -214,7 +214,7 @@ public final class PlanControllerTest {
             """;
 
     /**
-     * Tests POST /plans/compare returns the service result.
+     * Tests POST /plans/comparison returns the service result.
      *
      * @throws Exception if request fails
      */
@@ -227,7 +227,7 @@ public final class PlanControllerTest {
                 new PlanComparisonResult("CS_MS", List.of(evaluation),
                         Map.of("CONFLICTS", "A")));
 
-        mockMvc.perform(post("/plans/compare")
+        mockMvc.perform(post("/plans/comparison")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(COMPARE_PAYLOAD))
                 .andExpect(status().isOk())
@@ -254,7 +254,7 @@ public final class PlanControllerTest {
                 COMPARE_PAYLOAD.replace("\"CONFLICTS\"", "null"),
                 "{\"programId\": \"CS_MS\", \"plans\": [{}");
         for (final String payload : payloads) {
-            mockMvc.perform(post("/plans/compare")
+            mockMvc.perform(post("/plans/comparison")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(payload))
                     .andExpect(status().isBadRequest());
@@ -272,18 +272,18 @@ public final class PlanControllerTest {
         when(planComparisonService.comparePlans(any())).thenThrow(
                 new IllegalArgumentException("Degree program not found"));
 
-        mockMvc.perform(post("/plans/compare")
+        mockMvc.perform(post("/plans/comparison")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(COMPARE_PAYLOAD))
                 .andExpect(status().isNotFound());
     }
 
     // -------------------------------------------------------------------------
-    // [AI-Assisted: Claude 5 Sonnet] POST /plans/generate controller tests
+    // [AI-Assisted: Claude 5 Sonnet] POST /plans/generation controller tests
     // -------------------------------------------------------------------------
 
     /**
-     * Tests POST /plans/generate returns generated candidate plans and
+     * Tests POST /plans/generation returns generated candidate plans and
      * forwards all payload fields to the service.
      *
      * @throws Exception if request fails
@@ -322,7 +322,7 @@ public final class PlanControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/plans/generate")
+        mockMvc.perform(post("/plans/generation")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isOk())
@@ -360,14 +360,14 @@ public final class PlanControllerTest {
     }
 
     /**
-     * Tests POST /plans/generate returns 400 when service rejects inputs
+     * Tests POST /plans/generation returns 400 when service rejects inputs
      * or JSON is malformed.
      *
      * @throws Exception if request fails
      */
     @Test
     public void testGeneratePostBadRequest() throws Exception {
-        mockMvc.perform(post("/plans/generate")
+        mockMvc.perform(post("/plans/generation")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"programId\": \"CS_BS\""))
                 .andExpect(status().isBadRequest());
@@ -375,14 +375,14 @@ public final class PlanControllerTest {
 
         when(planGenerationService.generatePlan(any()))
                 .thenThrow(new IllegalArgumentException("Invalid bounds"));
-        mockMvc.perform(post("/plans/generate")
+        mockMvc.perform(post("/plans/generation")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"programId\": \"CS_BS\"}"))
                 .andExpect(status().isBadRequest());
     }
 
     /**
-     * Tests POST /plans/generate returns 404 when program is not found.
+     * Tests POST /plans/generation returns 404 when program is not found.
      *
      * @throws Exception if request fails
      */
@@ -391,7 +391,7 @@ public final class PlanControllerTest {
         when(planGenerationService.generatePlan(any()))
                 .thenThrow(new NoSuchElementException("Program not found"));
 
-        mockMvc.perform(post("/plans/generate")
+        mockMvc.perform(post("/plans/generation")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"programId\": \"UNKNOWN\", "
                                 + "\"semestersRemaining\": 2}"))

@@ -45,7 +45,7 @@ public final class InMemoryClientTrackingRepositoryTest {
         repository.recordRequest(
                 "inst-1", "CLI-Alpha", "10.0.0.1", "GET", "/courses", 200);
         repository.recordRequest(
-                "inst-1", null, null, "POST", "/plans/generate", 200);
+                "inst-1", null, null, "POST", "/plans/generation", 200);
         repository.recordRequest(
                 "inst-2", "CLI-Beta", "10.0.0.2", "POST", "/degree-audit", 404);
 
@@ -54,7 +54,7 @@ public final class InMemoryClientTrackingRepositoryTest {
         assertEquals(2, one.getRequestCount());
         assertEquals("CLI-Alpha", one.getClientName());
         assertEquals(1, one.getRecentRequests().size());
-        assertEquals("/plans/generate", one.getRecentRequests().get(0)
+        assertEquals("/plans/generation", one.getRecentRequests().get(0)
                 .getEndpoint());
 
         final ClientInstanceSummary zeroLimit =

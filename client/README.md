@@ -1,7 +1,7 @@
 # DINA Independent Multi-Instance Client
 
 ## What It Does
-`client/dina_client.py` is a standalone, zero-dependency Python 3 academic planning CLI client that communicates strictly over DINA's documented HTTP/JSON REST API (`GET /courses`, `GET /courses/{courseId}`, `GET /programs/{programId}/requirements`, `POST /plans/validate`, `POST /degree-audit`, `POST /plans/generate`, `POST /plans/compare`, plus optional client-workspace persistence via `/plans/saved` and `/clients/me`).
+`client/dina_client.py` is a standalone, zero-dependency Python 3 academic planning CLI client that communicates strictly over DINA's documented HTTP/JSON REST API (`GET /courses`, `GET /courses/{courseId}`, `GET /programs/{programId}/requirements`, `POST /plans/validation`, `POST /degree-audit`, `POST /plans/generation`, `POST /plans/comparison`, plus optional client-workspace persistence via `/plans/saved` and `/clients/me`).
 
 It contains **zero shared backend code** and **zero direct database access**, so it works against any service implementing the same documented endpoints.
 

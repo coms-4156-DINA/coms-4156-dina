@@ -20,8 +20,8 @@ Per course guidelines and research data collection instructions, team DINA emplo
 
 | Tool / Model | Version / Provider | Acquisition Source | Primary Responsibilities |
 | :--- | :--- | :--- | :--- |
-| **Claude 5 Sonnet** | Anthropic | Personal student subscription via Cursor IDE & Claude Code CLI | Scaffolding build configurations, domain models, service validation algorithms, unit test suites, Operation 4 (`POST /plans/generate`) boilerplate/helper blocks (fluent builders, defensive-copy setters, grade-to-points mapping, test fixtures, Postman assertions), and the Iteration 2 (T4) integration and deployment work: PostgreSQL persistence (`PostgresCourseRepository`, `PostgresClientTrackingRepository`, Flyway `V3`), SpotBugs `MAX`/`LOW` fixes, Ops 1–6 class/internal/external integration tests, standalone Python CLI client & E2E tests, CI workflow, Dockerfile, Cloud Run deployment scripts, and docs |
-| **Claude Opus 5.5** | Anthropic | Claude Code CLI | Operation 1 (`GET /courses`) controller and service test cases; Operation 5 (`POST /plans/compare`) service, controller, and model test cases, Postman requests, equivalence partitions, and README section; Operation 6 (`GET /programs/{programId}/requirements`) implementation, tests, Postman requests, and README section |
+| **Claude 5 Sonnet** | Anthropic | Personal student subscription via Cursor IDE & Claude Code CLI | Scaffolding build configurations, domain models, service validation algorithms, unit test suites, Operation 4 (`POST /plans/generation`) boilerplate/helper blocks (fluent builders, defensive-copy setters, grade-to-points mapping, test fixtures, Postman assertions), and the Iteration 2 (T4) integration and deployment work: PostgreSQL persistence (`PostgresCourseRepository`, `PostgresClientTrackingRepository`, Flyway `V3`), SpotBugs `MAX`/`LOW` fixes, Ops 1–6 class/internal/external integration tests, standalone Python CLI client & E2E tests, CI workflow, Dockerfile, Cloud Run deployment scripts, and docs |
+| **Claude Opus 5.5** | Anthropic | Claude Code CLI | Operation 1 (`GET /courses`) controller and service test cases; Operation 5 (`POST /plans/comparison`) service, controller, and model test cases, Postman requests, equivalence partitions, and README section; Operation 6 (`GET /programs/{programId}/requirements`) implementation, tests, Postman requests, and README section |
 | **GitHub Copilot** | GitHub / OpenAI | GitHub Student Developer Pack | In-line auto-completion, repetitive boilerplate getters/setters, and test fixture definitions |
 
 ---
@@ -110,7 +110,7 @@ Requirements:
 Task: Generate a Postman Collection v2.1 (postman/DINA_API_Tests.postman_collection.json) 
 exercising all MVP endpoints against localhost:8080:
 - GET /courses, GET /courses?department=COMS, GET /courses/{courseId} (found & 404)
-- GET /plans/validate (query params) & POST /plans/validate (JSON body with conflicts)
+- GET /plans/validation (query params) & POST /plans/validation (JSON body with conflicts)
 - POST /degree-audit (progress calculation)
 - GET /programs/CS_BS/requirements & 404 case.
 - Include pm.test assertions for HTTP status codes and JSON schema properties.
@@ -155,14 +155,14 @@ detection, and diagnostics), and directed testing and documentation. Claude 5
 Sonnet (Claude Code CLI) generated the boilerplate and helper blocks on
 request. The prompts, in order:
 ```text
-1. Operation 4: generate a valid semester plan (POST /plans/generate).
+1. Operation 4: generate a valid semester plan (POST /plans/generation).
    Inputs: completed courses, degree requirements, semesters remaining,
    target credit range, and optional preferences. Processing: construct
    feasible semester-by-semester plans from prerequisite relationships,
    remaining requirements, course offerings, and scheduling constraints.
    Output: one or more valid candidate plans grouped by semester, with any
    unsatisfied constraints explained. Reuse CandidatePlan and PlanSemester
-   from Operation 5 unchanged so the output feeds POST /plans/compare.
+   from Operation 5 unchanged so the output feeds POST /plans/comparison.
 2. Before coding, tell me what you will do.
 3. Keep the planner and validation logic as I wrote them; for this step,
    generate the fluent builder helpers on PlanGenerationRequest and the
@@ -188,7 +188,7 @@ Newman execution before committing or opening a PR.
 
 ### Prompt Category 8: Compare Alternative Plans (Operation 5)
 Ismael designed and implemented Operation 5 (`PlanComparisonService`,
-the `/plans/compare` endpoint, and its models) and scoped its tests. Claude
+the `/plans/comparison` endpoint, and its models) and scoped its tests. Claude
 Opus 5.5 (Claude Code CLI) reviewed the implementation for bugs, wrote the
 Operation 5 test cases, and helped with the documentation and API tests. The
 prompts, in order:
@@ -263,18 +263,18 @@ Specific AI-assisted code blocks and helper methods are tagged directly in the s
 | **`AcademicDataStore.java`** | Concurrent thread-safe storage architecture, query methods | Seed catalog data lists in `populateDefaultCourses` & `populateDefaultPrograms` |
 | **`PlanValidationService.java`**| Validation engine workflow, credit ceiling policy (18 cr), error reporting | Pairwise time conflict checking (`checkScheduleTimeConflicts`) |
 | **`DegreeAuditService.java`** | Audit mapping algorithm, credit deficit computation, core checks | Grade letter validation & pass/fail parsing (`isPassingGrade`) |
-| **`PlanController.java`** | REST endpoint mapping (`/plans/validate`), HTTP status handling | Request parameter resolution helper (`resolveRequest`) |
+| **`PlanController.java`** | REST endpoint mapping (`/plans/validation`), HTTP status handling | Request parameter resolution helper (`resolveRequest`) |
 | **`DegreeAuditController.java`** | REST endpoint mapping (`/degree-audit`), 400/404 exception handling | — |
 | **`ModelTest.java`** | Test coverage strategy, assertion verification | Exhaustive branch & accessor test assertions in `testCourseModel` |
 | **`CourseControllerTest.java`** | `GET /courses` and `GET /courses/{courseId}` test design (`testGetCourses`, `testGetCourseByIdFound`, `testGetCourseByIdNotFound`) | `[AI-Assisted: Claude Opus 5.5]` filter pass-through to the service (`testGetCoursesWithFilters`), 400 on a service-rejected filter (`testGetCoursesInvalidFilter`), and 400 on a non-numeric level (`testGetCoursesNonNumericLevel`) |
 | **`CourseServiceTest.java`** | Mockito repository test design, retrieval and search delegation cases (`testGetAllCourses`, `testGetCourseById*`, `testSearchCourses`) | `[AI-Assisted: Claude Opus 5.5]` result sorting by course ID (`testSearchCoursesSortedById`), rejection of non-positive level/credits with no repository calls (`testSearchCoursesInvalidLevel`, `testSearchCoursesInvalidCredits`), and an end-to-end search against the seeded `AcademicDataStore` catalog (`testSearchCoursesWithSeededCatalog`) |
 | **`PlanValidationServiceTest.java`**| Unit test suite design, prerequisite and duplicate edge cases | Schedule collision & credit limit test fixtures (`testScheduleCollision`) |
 | **`Postman Collection`** | API request specifications, test scenarios, parameter definitions | Automated JavaScript test assertions (`pm.test`) |
-| **Operation 5 (overall)** | Design and implementation: `PlanComparisonService`, the `/plans/compare` endpoint, and its models; asked for a bug review before testing, chose which test scenarios to implement, and limited the README change to the Operation 5 section | `[AI-Assisted: Claude Opus 5.5]` potential-bug review of the implementation, and the tests and documentation listed below |
+| **Operation 5 (overall)** | Design and implementation: `PlanComparisonService`, the `/plans/comparison` endpoint, and its models; asked for a bug review before testing, chose which test scenarios to implement, and limited the README change to the Operation 5 section | `[AI-Assisted: Claude Opus 5.5]` potential-bug review of the implementation, and the tests and documentation listed below |
 | **`PlanComparisonServiceTest.java`** | Test scenario selection and review | `[AI-Assisted: Claude Opus 5.5]` `testComparePlansDefaultCriteria`, `testComparePlansRequestedCriteria`, `testComparePlansEmptyCriteriaAndEmptyPlan`, `testComparePlansFullTie`, `testComparePlansThreePlans`, `testIsSupportedCriterion` |
-| **`PlanControllerTest.java` (Op 5)** | Test scenario selection and review | `[AI-Assisted: Claude Opus 5.5]` `POST /plans/compare` success (`testComparePost`), 400 on malformed requests (`testComparePostBadRequest`), and 404 on unknown program (`testComparePostUnknownProgram`) |
+| **`PlanControllerTest.java` (Op 5)** | Test scenario selection and review | `[AI-Assisted: Claude Opus 5.5]` `POST /plans/comparison` success (`testComparePost`), 400 on malformed requests (`testComparePostBadRequest`), and 404 on unknown program (`testComparePostUnknownProgram`) |
 | **`ModelTest.java` (Op 5)** | Test scenario selection and review | `[AI-Assisted: Claude Opus 5.5]` null-collection handling for plan comparison models (`testPlanComparisonModelsHandleNulls`) |
-| **`Postman Collection` (Op 5) & `docs/equivalence_partitions.md`** | API verification and self-testing of `POST /plans/compare` | `[AI-Assisted: Claude Opus 5.5]` requests 16–21 (default criteria, requested criterion with default plan IDs, 400 for one plan, 400 for unsupported criterion, 404 for unknown program / pre-earliest catalogYear) and Op 5 equivalence partition tables |
+| **`Postman Collection` (Op 5) & `docs/equivalence_partitions.md`** | API verification and self-testing of `POST /plans/comparison` | `[AI-Assisted: Claude Opus 5.5]` requests 16–21 (default criteria, requested criterion with default plan IDs, 400 for one plan, 400 for unsupported criterion, 404 for unknown program / pre-earliest catalogYear) and Op 5 equivalence partition tables |
 | **`README.md` §3.7** | Operation 5 design; limited the change to the Operation 5 section | `[AI-Assisted: Claude Opus 5.5]` endpoint spec, criteria, status codes, sample request/response, field descriptions |
 | **Operation 6 (overall)** | Idea, specification, and organization of the work (Nicolas Tabet): defined inputs/processing/output, required a plan before coding, reviewed and approved it, chose the single derived elective category, scoped the README change, and ran the Postman suite | `[AI-Assisted: Claude Opus 5.5]` implementation of the files below |
 | **`ProgramController.java`** | Endpoint skeleton (`/programs/{programId}/requirements`) | `[AI-Assisted: Claude Opus 5.5]` 400 validation for blank `programId` / non-positive `catalogYear`, `DegreeRequirements` response type |
@@ -290,7 +290,7 @@ Specific AI-assisted code blocks and helper methods are tagged directly in the s
 | **`PlanGenerationRequest.java`** | Field design, constructors, defensive-copy semantics, Op 5 model reuse requirement | `[AI-Assisted: Claude 5 Sonnet]` fluent `with*` builder helpers |
 | **`PlanGenerationResult.java`** | Response shape, constructor, unmodifiable-view getters | `[AI-Assisted: Claude 5 Sonnet]` defensive-copy setter block (`setPlans` through `setLimitations`) |
 | **`PlanGenerationService.java`** | Multi-strategy planner design, `generatePlan` orchestration, request validation, bridge-prerequisite expansion, comparator & slack logic, term progression, diagnostics | `[AI-Assisted: Claude 5 Sonnet]` `letterGradeToPoints` grade mapping |
-| **`PlanController.java` (Op 4)** | `/plans/generate` endpoint mapping & status-code policy | `[AI-Assisted: Claude 5 Sonnet]` `generatePost` handler and `PlanGenerationService` injection |
+| **`PlanController.java` (Op 4)** | `/plans/generation` endpoint mapping & status-code policy | `[AI-Assisted: Claude 5 Sonnet]` `generatePost` handler and `PlanGenerationService` injection |
 | **`PlanGenerationServiceTest.java`** | Equivalence-partition & boundary test design | `[AI-Assisted: Claude 5 Sonnet]` `makeCourse`/`baseRequest` test fixture builders |
 | **`PlanGenerationIntegrationTest.java`** | Class & internal integration test design (Op 6->4->5->2->3), HTTP pipeline design | `[AI-Assisted: Claude 5 Sonnet]` HTTP payload/fixture serialization |
 | **`PlanControllerTest.java` & `ModelTest.java` (Op 4)** | Request/response contract and model coverage design | `[AI-Assisted: Claude 5 Sonnet]` Op 4 mock MVC and model test cases |
