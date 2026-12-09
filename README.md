@@ -24,9 +24,9 @@ REST endpoints to external clients.
 
 | Name | UNI | Assigned Responsibilities |
 | :--- | :--- | :--- |
-| **Dwarakesh Baraneetharan** | `db3881` | Project scaffold & architecture, Gradle tooling, Checkstyle, JaCoCo, SpotBugs (before/after), CI/Postgres workflow, Postman (`1`–`28`), docs, integration, **Operation 4** (`POST /plans/generate`), PostgreSQL persistence (`PostgresCourseRepository`, `PostgresClientTrackingRepository`), multi-instance client tracking, Python CLI client & E2E tests, and GCP Cloud Run + Cloud SQL deployment |
-| **Ismael Hernandez** | `ih2427` | Operation 1 (`GET /courses`, `GET /courses/{courseId}`); Operation 5 (`POST /plans/compare`) |
-| **Anh Nguyen** | `ahn2130` | Operation 2 (`POST /plans/validate`); PostgreSQL schema & Flyway seed migrations (`V1`, `V2`, `compose.yaml`) |
+| **Dwarakesh Baraneetharan** | `db3881` | Project scaffold & architecture, Gradle tooling, Checkstyle, JaCoCo, SpotBugs (before/after), CI/Postgres workflow, Postman (`1`–`28`), docs, integration, **Operation 4** (`POST /plans/generation`), PostgreSQL persistence (`PostgresCourseRepository`, `PostgresClientTrackingRepository`), multi-instance client tracking, Python CLI client & E2E tests, and GCP Cloud Run + Cloud SQL deployment |
+| **Ismael Hernandez** | `ih2427` | Operation 1 (`GET /courses`, `GET /courses/{courseId}`); Operation 5 (`POST /plans/comparison`) |
+| **Anh Nguyen** | `ahn2130` | Operation 2 (`POST /plans/validation`); PostgreSQL schema & Flyway seed migrations (`V1`, `V2`, `compose.yaml`) |
 | **Nicolas Tabet** | `nt2773` | Operation 3 (`POST /degree-audit`); Operation 6 (`GET /programs/{programId}/requirements`) |
 
 ### Project Management Tracking
@@ -38,8 +38,8 @@ All milestone tasks, issues, and member assignments are tracked via GitHub Issue
   - Issue #4: Operation 3 - Degree Progress Calculation (`nt2773`)
   - Issue #5: API Test Suite & Integration Tests (`db3881`)
   - Issue #6: Documentation, Reports, Coverage & Release Tagging (`db3881`)
-  - Issue #12 (T4): Operation 4 - Generate a valid semester plan (`POST /plans/generate`) (`db3881`)
-  - Issue #13 (T4): Operation 5 - Compare alternative plans (`POST /plans/compare`) (`ih2427`)
+  - Issue #12 (T4): Operation 4 - Generate a valid semester plan (`POST /plans/generation`) (`db3881`)
+  - Issue #13 (T4): Operation 5 - Compare alternative plans (`POST /plans/comparison`) (`ih2427`)
   - Issue #14 (T4): Operation 6 - Retrieve degree requirements (`GET /programs/{programId}/requirements`) (`nt2773`)
   - Issue #15 (T4): Database migration & PostgreSQL persistence (`ahn2130` schema, `db3881` Spring/JDBC/Cloud SQL integration)
 
@@ -101,11 +101,11 @@ Retrieves detailed metadata for a specific course by its unique course ID.
 
 ---
 
-### 3.3 Validate Proposed Semester Schedule — `POST /plans/validate`
+### 3.3 Validate Proposed Semester Schedule — `POST /plans/validation`
 Evaluates a candidate schedule against prerequisite requirements, duplicate course restrictions, semester term offerings, schedule time collisions, and maximum credit limits (18 credits). Submit the schedule as a JSON payload.
 
 - **HTTP Method:** `POST`
-- **Path:** `/plans/validate`
+- **Path:** `/plans/validation`
 - **Request Body (JSON):**
   ```json
   {
@@ -125,7 +125,7 @@ Evaluates a candidate schedule against prerequisite requirements, duplicate cour
 - **Example Requests:**
   ```bash
   # Valid schedule: COMSW1004 satisfies COMSW3134's prerequisite.
-  curl -X POST http://localhost:8080/plans/validate \
+  curl -X POST http://localhost:8080/plans/validation \
     -H "Content-Type: application/json" \
     -d '{
       "courseIds": ["COMSW3134"],
@@ -138,7 +138,7 @@ Evaluates a candidate schedule against prerequisite requirements, duplicate cour
     }'
 
   # Unmet prerequisite: COMSW4118 requires COMSW3157 and COMSW3827.
-  curl -X POST http://localhost:8080/plans/validate \
+  curl -X POST http://localhost:8080/plans/validation \
     -H "Content-Type: application/json" \
     -d '{
       "courseIds": ["COMSW4118"],
@@ -148,7 +148,7 @@ Evaluates a candidate schedule against prerequisite requirements, duplicate cour
     }'
 
   # Time conflict: both courses meet MW 10:10-11:25.
-  curl -X POST http://localhost:8080/plans/validate \
+  curl -X POST http://localhost:8080/plans/validation \
     -H "Content-Type: application/json" \
     -d '{
       "courseIds": ["COMSW1004", "COMSW4156"],
@@ -297,11 +297,11 @@ Retrieves the curricular rules, core requirements, and elective tracks for a deg
 
 ---
 
-### 3.6 Generate Valid Semester Plans — `POST /plans/generate`
-Constructs one or more valid, semester-by-semester candidate plans (`CandidatePlan` / `PlanSemester`) satisfying prerequisite dependencies, term offerings, non-overlapping meeting times, credit bounds, and optional department/load preferences, while explaining any unsatisfied constraints or catalog limitations. Outputs connect directly to Operation 5 (`POST /plans/compare`).
+### 3.6 Generate Valid Semester Plans — `POST /plans/generation`
+Constructs one or more valid, semester-by-semester candidate plans (`CandidatePlan` / `PlanSemester`) satisfying prerequisite dependencies, term offerings, non-overlapping meeting times, credit bounds, and optional department/load preferences, while explaining any unsatisfied constraints or catalog limitations. Outputs connect directly to Operation 5 (`POST /plans/comparison`).
 
 - **HTTP Method:** `POST`
-- **Path:** `/plans/generate`
+- **Path:** `/plans/generation`
 - **Request Body (`PlanGenerationRequest`):**
   - `programId` *(string, required unless `degreeRequirements` provided)*: Target degree program identifier (e.g., `CS_BS`, `CS_MS`).
   - `catalogYear` *(integer, optional, must be positive)*: Applicable catalog year.
@@ -319,7 +319,7 @@ Constructs one or more valid, semester-by-semester candidate plans (`CandidatePl
   - `maxPlans` *(integer, optional, `1..5`, defaults to `3`)*: Maximum distinct candidate plans to return.
 - **Side Effects:** None (stateless planning computation).
 - **Status Codes:**
-  - `200 OK`: Planning completed; returns `PlanGenerationResult` containing `CandidatePlan` objects compatible with `POST /plans/compare`.
+  - `200 OK`: Planning completed; returns `PlanGenerationResult` containing `CandidatePlan` objects compatible with `POST /plans/comparison`.
   - `400 BAD REQUEST`: Missing `programId`/`degreeRequirements`, invalid numeric bounds (`semestersRemaining`, credit range, `maxPlans`, `catalogYear`), unsupported `courseLoad`, or malformed `startTerm`/JSON.
   - `404 NOT FOUND`: Specified `programId` (or applicable `catalogYear`) does not exist in datastore.
 - **Sample Request:**
@@ -370,13 +370,13 @@ Constructs one or more valid, semester-by-semester candidate plans (`CandidatePl
 
 ---
 
-### 3.7 Compare Alternative Plans — `POST /plans/compare`
+### 3.7 Compare Alternative Plans — `POST /plans/comparison`
 Evaluates two or more multi-semester candidate plans against the same constraints and returns comparable metrics for each, plus the best plan per comparison criterion. Each semester is validated with the Operation 2 rules (prerequisites, duplicates, term offerings, time conflicts, 18-credit limit). Courses from earlier semesters count as completed for later ones (planned courses are assumed passed with an `A`). The full plan is then audited with the Operation 3 rules against the degree program.
 
 > Implemented as `POST` rather than the originally proposed `GET`, because the request body (multiple nested plans) is too large and structured for query parameters.
 
 - **HTTP Method:** `POST`
-- **Path:** `/plans/compare`
+- **Path:** `/plans/comparison`
 - **Request Body (`PlanComparisonRequest`):**
   - `programId` *(string, required)*: Degree program the plans are audited against (e.g., `CS_MS`).
   - `catalogYear` *(integer, optional)*: Catalog year of the program rules; the newest version applies if omitted.
@@ -481,24 +481,24 @@ Tracks simultaneous client instances and provides isolated, persistent saved-pla
 ## 4. Call-Order Constraints & Usage Scenarios
 
 ### Ordering Constraints
-1. **Catalog Awareness Before Schedule Validation:** Calling programs should query `GET /courses` to retrieve available courses and meeting times before submitting schedules to `POST /plans/validate`.
+1. **Catalog Awareness Before Schedule Validation:** Calling programs should query `GET /courses` to retrieve available courses and meeting times before submitting schedules to `POST /plans/validation`.
 2. **Requirements Ingestion Before Degree Auditing:** Calling programs should verify available degree requirements via `GET /programs/{programId}/requirements` prior to invoking `POST /degree-audit`.
 3. **Stateless Idempotency:** None of the evaluation endpoints modify student datastores on the server; clients are expected to maintain transcript state between audits.
-4. **Requirements -> Plan Generation -> Plan Comparison Pipeline:** Calling programs can fetch rules via `GET /programs/{programId}/requirements`, generate valid candidate plans via `POST /plans/generate`, and pass the returned `plans` (`CandidatePlan` / `PlanSemester`) array directly into `POST /plans/compare`.
+4. **Requirements -> Plan Generation -> Plan Comparison Pipeline:** Calling programs can fetch rules via `GET /programs/{programId}/requirements`, generate valid candidate plans via `POST /plans/generation`, and pass the returned `plans` (`CandidatePlan` / `PlanSemester`) array directly into `POST /plans/comparison`.
 
 ### Correct Usage Scenario (Happy Path)
 1. **Search Catalog:** Client queries `GET /courses?department=COMS&term=FALL` to discover courses offered in Fall.
 2. **Check Requirements:** Client queries `GET /programs/CS_BS/requirements` to inspect core courses required for the BS in Computer Science.
-3. **Validate Proposed Schedule:** Client submits a proposed schedule to `POST /plans/validate` specifying `COMSW3134` (with `COMSW1004` marked completed). Service responds with `valid: true`.
-4. **Generate Candidate Plans:** Client invokes `POST /plans/generate` for `CS_BS` with completed courses and target credit range `[3, 12]` over `3` semesters. Service returns distinct valid `CandidatePlan` pathways.
+3. **Validate Proposed Schedule:** Client submits a proposed schedule to `POST /plans/validation` specifying `COMSW3134` (with `COMSW1004` marked completed). Service responds with `valid: true`.
+4. **Generate Candidate Plans:** Client invokes `POST /plans/generation` for `CS_BS` with completed courses and target credit range `[3, 12]` over `3` semesters. Service returns distinct valid `CandidatePlan` pathways.
 5. **Audit Degree Progress:** Client invokes `POST /degree-audit` for program `CS_BS` with completed courses. Service returns satisfied requirements and credit count.
 
 ### Contrived Bad Usage Scenarios (Unhappy Paths)
 1. **Schedule Time Collision:**
-   - **Invocation:** Client sends `POST /plans/validate` with `courseIds: ["COMSW1004", "COMSW4156"]`.
+   - **Invocation:** Client sends `POST /plans/validation` with `courseIds: ["COMSW1004", "COMSW4156"]`.
    - **Why it fails:** Both courses share the identical time slot (`MW 10:10-11:25`). The service returns `valid: false` with issue type `TIME_CONFLICT`.
 2. **Unsatisfied Prerequisite:**
-   - **Invocation:** Client sends `POST /plans/validate` proposing `COMSW4118` (Operating Systems) with an empty `completedCourses` list.
+   - **Invocation:** Client sends `POST /plans/validation` proposing `COMSW4118` (Operating Systems) with an empty `completedCourses` list.
    - **Why it fails:** `COMSW4118` requires `COMSW3157` and `COMSW3827`. The service flags `UNMET_PREREQUISITE` for both courses.
 3. **Credit Overload Violation:**
    - **Invocation:** Client submits a schedule containing 7 three-credit courses (21 credits total).
@@ -510,10 +510,10 @@ Tracks simultaneous client instances and provides isolated, persistent saved-pla
    - **Invocation:** Client calls `GET /programs/CS_BS/requirements?catalogYear=2020`.
    - **Why it fails:** The earliest `CS_BS` catalog is `2025`, so no version of the rules applies. Returns `404 NOT FOUND`.
 6. **Out-of-Bounds Plan Generation Window:**
-   - **Invocation:** Client calls `POST /plans/generate` with `programId: "CS_BS"` and `semestersRemaining: 0` (or `minCreditsPerSemester: 15`, `maxCreditsPerSemester: 12`).
+   - **Invocation:** Client calls `POST /plans/generation` with `programId: "CS_BS"` and `semestersRemaining: 0` (or `minCreditsPerSemester: 15`, `maxCreditsPerSemester: 12`).
    - **Why it fails:** Fails input boundary validation (`semestersRemaining` must be `1..12` and `min <= max`). Returns `400 BAD REQUEST`.
 7. **Insufficient Semesters for Prerequisite Chain:**
-   - **Invocation:** Client calls `POST /plans/generate` for `CS_BS` with empty `completedCourses` and `semestersRemaining: 2`.
+   - **Invocation:** Client calls `POST /plans/generation` for `CS_BS` with empty `completedCourses` and `semestersRemaining: 2`.
    - **Why it fails:** Core sequence `COMSW1004 -> COMSW3134 -> COMSW3157 -> COMSW4156` requires 4 semesters. Service returns valid partial 2-semester plans with `degreeCompletable: false` and explains unscheduled courses in `remainingUnscheduledCourses` and `unsatisfiedConstraints`.
 
 ---
@@ -538,7 +538,8 @@ The service will start on port `8080`. Verify with `curl http://localhost:8080/c
 
 ### Run the local PostgreSQL migrations
 
-Start PostgreSQL, apply `V1`–`V3` Flyway migrations, and run DINA connected to PostgreSQL:
+Start PostgreSQL, apply `V1`–`V4` Flyway migrations, and run DINA connected
+to PostgreSQL:
 ```bash
 docker compose up -d db
 docker compose run --rm migrate migrate
@@ -552,8 +553,10 @@ user, and password to `dina` for local development only. Set `POSTGRES_DB`,
 `POSTGRES_USER`, or `POSTGRES_PASSWORD` to use other local values.
 
 Run `./scripts/verify-db-migrations.sh` to apply migrations twice and check
-the academic fixture counts (`1|10|10|20|3|21`) and idempotent rows. External
-PostgreSQL integration tests run automatically against `DINA_POSTGRES_URL` (or
+the academic fixture counts (`1|50|10|60|3|21`) and idempotent rows. The
+additional 20 MS and 20 BS catalog records use mock descriptions and semester
+offerings; degree requirement entries are unchanged. External PostgreSQL
+integration tests run automatically against `DINA_POSTGRES_URL` (or
 `127.0.0.1:5433` if running).
 
 ### Run Unit Tests
@@ -656,7 +659,7 @@ All Java third-party dependencies are fetched strictly via Gradle (`build.gradle
 In accordance with course guidelines for team projects, team DINA utilized "human-in-the-loop" AI-assisted software development tools to accelerate boilerplate scaffolding, styling compliance, and test generation. In alignment with Andrej Karpathy's guidelines against unguided "vibe coding", all AI-generated suggestions were strictly directed by human prompts, reviewed for correctness, validated through our test suites, and audited against static analysis standards.
 
 - **AI Tools Employed:** 
-  - **Claude 5 Sonnet** (via Claude Code CLI and Cursor IDE) for build file scaffolding, domain modeling, validation algorithms, unit test doubles, Operation 4 (`POST /plans/generate`) boilerplate/helper blocks, and the Iteration 2 (T4) integration and deployment work: PostgreSQL persistence, Flyway `V3`, multi-instance client tracking, SpotBugs remediation, Ops 1–6 class/integration tests & partitions, Python client & E2E tests, CI workflow, and GCP Cloud Run + Cloud SQL deployment.
+  - **Claude 5 Sonnet** (via Claude Code CLI and Cursor IDE) for build file scaffolding, domain modeling, validation algorithms, unit test doubles, Operation 4 (`POST /plans/generation`) boilerplate/helper blocks, and the Iteration 2 (T4) integration and deployment work: PostgreSQL persistence, Flyway `V3`, multi-instance client tracking, SpotBugs remediation, Ops 1–6 class/integration tests & partitions, Python client & E2E tests, CI workflow, and GCP Cloud Run + Cloud SQL deployment.
   - **Claude Opus 5.5** (via Claude Code CLI) for Operation 1 tests, Operation 5 tests/Postman/docs, and Operation 6 implementation/tests.
   - **GitHub Copilot** (via GitHub Student Developer Pack) for contextual inline auto-completion and test fixture definitions.
 - **Where Obtained:** Personal student developer subscriptions and GitHub Student Developer Pack.

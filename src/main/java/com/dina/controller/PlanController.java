@@ -66,7 +66,7 @@ public final class PlanController {
      * @param request JSON request payload
      * @return schedule validation result
      */
-    @PostMapping("/validate")
+    @PostMapping("/validation")
     public ResponseEntity<ScheduleValidationResult> validatePost(
             @RequestBody final ScheduleValidationRequest request
     ) {
@@ -82,7 +82,7 @@ public final class PlanController {
      * @return comparison result, 400 if the request is malformed, or
      *         404 if the degree program does not exist
      */
-    @PostMapping("/compare")
+    @PostMapping("/comparison")
     public ResponseEntity<PlanComparisonResult> comparePost(
             @RequestBody final PlanComparisonRequest request
     ) {
@@ -112,7 +112,7 @@ public final class PlanController {
      * @return generated candidate plans and constraint explanations, 400 if
      *         request parameters are invalid, or 404 if program is not found
      */
-    @PostMapping("/generate")
+    @PostMapping("/generation")
     public ResponseEntity<PlanGenerationResult> generatePost(
             @RequestBody final PlanGenerationRequest request
     ) {

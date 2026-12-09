@@ -268,7 +268,7 @@ public final class PlanGenerationIntegrationTest {
                 }
                 """;
 
-        final MvcResult genResult = mockMvc.perform(post("/plans/generate")
+        final MvcResult genResult = mockMvc.perform(post("/plans/generation")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(genPayload))
                 .andExpect(status().isOk())
@@ -298,7 +298,7 @@ public final class PlanGenerationIntegrationTest {
                                                 CandidatePlan.class)),
                         null));
 
-        mockMvc.perform(post("/plans/compare")
+        mockMvc.perform(post("/plans/comparison")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(comparePayload))
                 .andExpect(status().isOk())
@@ -322,19 +322,19 @@ public final class PlanGenerationIntegrationTest {
                 "{\"programId\": \"CS_BS\", \"semestersRemaining\": 2, "
                         + "\"maxPlans\": 6}");
         for (final String bad : invalidPayloads) {
-            mockMvc.perform(post("/plans/generate")
+            mockMvc.perform(post("/plans/generation")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(bad))
                     .andExpect(status().isBadRequest());
         }
 
         // Unknown program / catalog year before earliest -> 404
-        mockMvc.perform(post("/plans/generate")
+        mockMvc.perform(post("/plans/generation")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"programId\": \"CIVIL_ENG\", "
                                 + "\"semestersRemaining\": 2}"))
                 .andExpect(status().isNotFound());
-        mockMvc.perform(post("/plans/generate")
+        mockMvc.perform(post("/plans/generation")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"programId\": \"CS_BS\", "
                                 + "\"catalogYear\": 2020, "

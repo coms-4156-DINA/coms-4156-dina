@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * Request payload for generating valid multi-semester degree completion
- * plans (Operation 4: {@code POST /plans/generate}).
+ * plans (Operation 4: {@code POST /plans/generation}).
  */
 public final class PlanGenerationRequest {
 

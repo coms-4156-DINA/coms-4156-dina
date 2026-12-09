@@ -221,7 +221,7 @@ public final class ServiceClassAndInternalIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].department").value("COMS"));
 
-        mockMvc.perform(post("/plans/validate")
+        mockMvc.perform(post("/plans/validation")
                         .header(ClientInstanceInterceptor
                                 .HEADER_CLIENT_INSTANCE_ID, "int-cli-1")
                         .contentType(MediaType.APPLICATION_JSON)

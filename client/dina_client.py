@@ -133,16 +133,16 @@ class AcademicApiClient:
         )
 
     def validate_schedule(self, body: Dict[str, Any]) -> tuple[int, Any]:
-        return self.request("POST", "/plans/validate", payload=body)
+        return self.request("POST", "/plans/validation", payload=body)
 
     def audit_degree(self, body: Dict[str, Any]) -> tuple[int, Any]:
         return self.request("POST", "/degree-audit", payload=body)
 
     def generate_plans(self, body: Dict[str, Any]) -> tuple[int, Any]:
-        return self.request("POST", "/plans/generate", payload=body)
+        return self.request("POST", "/plans/generation", payload=body)
 
     def compare_plans(self, body: Dict[str, Any]) -> tuple[int, Any]:
-        return self.request("POST", "/plans/compare", payload=body)
+        return self.request("POST", "/plans/comparison", payload=body)
 
     def save_plan(
         self, program_id: str, catalog_year: Optional[int], plan: Dict[str, Any]

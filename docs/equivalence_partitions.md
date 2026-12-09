@@ -25,7 +25,7 @@ This document specifies input equivalence partitions, boundary values (`below`, 
 
 ---
 
-## 2. Operation 2 — Validate Semester Schedule (`PlanValidationService`, `POST /plans/validate`)
+## 2. Operation 2 — Validate Semester Schedule (`PlanValidationService`, `POST /plans/validation`)
 
 ### 2.1 Unit Partitions (`PlanValidationService`)
 | Input / Parameter | Partition / Condition | Boundary / Representative Values | Expected Outcome | Mapped Test Method(s) |
@@ -38,12 +38,12 @@ This document specifies input equivalence partitions, boundary values (`below`, 
 | Total semester credits | Within limit (`<= 18`), exact max (`18`), above max (`19+`) | `17` (below), `18` (at), `19`/`20` (above) | `<= 18` allowed; `> 18` flags `CREDIT_LIMIT_EXCEEDED` | `PlanValidationServiceTest#testCreditLimitBoundaryAllowed`, `PlanValidationServiceTest#testCreditLimitExceeded` |
 | `meetingTimes` | Disjoint days, adjacent touching (`11:25`), 1-digit hour (`9:00`), case-insensitive days (`mw`), malformed matching (`TBA` vs `tba`, `MW TBA-10:15`), mismatched malformed (`TBA` vs `TBD`), reversed range (`14:00-12:00`) | Touching=`10:10-11:25` & `11:25-12:40`, `9:00-10:15` vs `10:00-11:00`, `"TBA"` vs `" tba "` | Touching/different-day/reversed/mismatched -> no conflict; overlaps & matching malformed -> `TIME_CONFLICT` | `PlanValidationServiceTest#testTimeBoundaryAndCaseInsensitiveDaysAndEmptyList`, `testOneDigitHourOverlap`, `testSingleTokenMalformedTimesConflict`, `testReversedTimeRangeDoesNotConflict`, `testIdenticalMalformedMeetingTimesConflict`, `testDifferentMalformedMeetingTimesDoNotConflict` |
 
-### 2.2 API Partitions (`POST /plans/validate`)
+### 2.2 API Partitions (`POST /plans/validation`)
 | Endpoint & Scenario | Partition / Boundary Tested | Expected HTTP Status & Body | Mapped Test Method(s) |
 | :--- | :--- | :--- | :--- |
-| `POST /plans/validate` (valid) | Satisfied prereq, offered term, `<= 18` credits | `200 OK`, `valid: true`, `issues: []` | `PlanControllerTest#testValidatePost`, Postman #5 |
-| `POST /plans/validate` (violations / failed prereq) | Time conflict, unmet prereq, failed prior `grade: "F"` | `200 OK`, `valid: false`, typed `issues` list | `PlanControllerTest#testValidatePostReturnsIssues`, `ServiceClassAndInternalIntegrationTest#testFullHttpPipelineAndSimultaneousInMemoryClients`, Postman #6, #22 |
-| `POST /plans/validate` (malformed JSON / unsupported `GET`) | Broken JSON body; `GET /plans/validate` | `400 Bad Request`; `405 Method Not Allowed` | `PlanControllerTest#testValidatePostMalformedJson`, `PlanControllerTest#testValidateGetNotSupported` |
+| `POST /plans/validation` (valid) | Satisfied prereq, offered term, `<= 18` credits | `200 OK`, `valid: true`, `issues: []` | `PlanControllerTest#testValidatePost`, Postman #5 |
+| `POST /plans/validation` (violations / failed prereq) | Time conflict, unmet prereq, failed prior `grade: "F"` | `200 OK`, `valid: false`, typed `issues` list | `PlanControllerTest#testValidatePostReturnsIssues`, `ServiceClassAndInternalIntegrationTest#testFullHttpPipelineAndSimultaneousInMemoryClients`, Postman #6, #22 |
+| `POST /plans/validation` (malformed JSON / unsupported `GET`) | Broken JSON body; `GET /plans/validation` | `400 Bad Request`; `405 Method Not Allowed` | `PlanControllerTest#testValidatePostMalformedJson`, `PlanControllerTest#testValidateGetNotSupported` |
 
 ---
 
@@ -66,7 +66,7 @@ This document specifies input equivalence partitions, boundary values (`below`, 
 
 ---
 
-## 4. Operation 4 — Generate Valid Semester Plans (`PlanGenerationService`, `POST /plans/generate`)
+## 4. Operation 4 — Generate Valid Semester Plans (`PlanGenerationService`, `POST /plans/generation`)
 
 ### 4.1 Unit-Level Equivalence Partitions (`PlanGenerationService`)
 | Input / Parameter | Partition / Condition | Boundary / Representative Values | Expected Outcome | Mapped Test Method(s) |
@@ -95,17 +95,17 @@ This document specifies input equivalence partitions, boundary values (`below`, 
 | `inProgressCourses` & `excludedCourses` | In-progress / excluded required / excluded prereq | `inProgress=["C4"]`, `excluded=["EXCLUDED_REQ", "EXCL_PRE"]` | Skips in-progress; explains blocked required courses | `PlanGenerationServiceTest#testTranscriptGradeRulesRetakesAndInProgress`, `PlanGenerationServiceTest#testMissingOrExcludedPrerequisiteBlocksRequiredCourse` |
 | Schedule / Graph Constraints | Overlapping times, adjacent/different days, unparseable strings, cycles, missing catalog courses | `MW 9:00-10:15` vs `W 10:00-11:00`, `MW 10:15-11:30`, `TBA`, `P1<->P2` | Separates conflicting courses; terminates cycles safely with explanations | `PlanGenerationServiceTest#testTimeConflictAvoidanceAndNonOverlappingSchedules`, `PlanGenerationServiceTest#testUnparseableMeetingTimeFallback`, `PlanGenerationServiceTest#testUnschedulableEdgeCasesAndAlreadyCompletedDegree` |
 
-### 4.2 API-Level Equivalence Partitions (`POST /plans/generate`)
+### 4.2 API-Level Equivalence Partitions (`POST /plans/generation`)
 | Endpoint & Scenario | Partition / Boundary Tested | Expected HTTP Status & Body | Mapped Test Method(s) |
 | :--- | :--- | :--- | :--- |
-| `POST /plans/generate` (valid request) | Valid `CS_BS` / `CS_MS` payload with completed courses, credit bounds, preferences, `maxPlans` | `200 OK`; JSON contains `programId`, `catalogYear`, `degreeCompletable`, non-empty `plans` in `CandidatePlan`/`PlanSemester` format, and constraint explanations | `PlanControllerTest#testGeneratePostSuccessAndPayloadForwarding`, `PlanGenerationIntegrationTest#testHttpEndToEndPipelineAndApiBoundaries`, Postman #11, #13 |
-| `POST /plans/generate` -> `POST /plans/compare` | Interoperability partition: Op 4 output piped directly into Op 5 | `200 OK`; all generated plans evaluate as `feasible: true` with `issues: []` | `PlanGenerationIntegrationTest#testHttpEndToEndPipelineAndApiBoundaries`, Postman #12 |
-| `POST /plans/generate` (malformed JSON / invalid bounds) | Malformed JSON; `semestersRemaining` = `0`, `13`; `maxCreditsPerSemester` = `19`; `min > max`; invalid `courseLoad`/`startTerm`; `maxPlans` = `6` | `400 Bad Request` | `PlanControllerTest#testGeneratePostBadRequest`, `PlanGenerationIntegrationTest#testHttpEndToEndPipelineAndApiBoundaries`, Postman #14 |
-| `POST /plans/generate` (unknown program / pre-earliest catalogYear) | `programId="CIVIL_ENG"` or `programId="CS_BS", catalogYear=2020` | `404 Not Found` | `PlanControllerTest#testGeneratePostUnknownProgram`, `PlanGenerationIntegrationTest#testHttpEndToEndPipelineAndApiBoundaries`, Postman #15 |
+| `POST /plans/generation` (valid request) | Valid `CS_BS` / `CS_MS` payload with completed courses, credit bounds, preferences, `maxPlans` | `200 OK`; JSON contains `programId`, `catalogYear`, `degreeCompletable`, non-empty `plans` in `CandidatePlan`/`PlanSemester` format, and constraint explanations | `PlanControllerTest#testGeneratePostSuccessAndPayloadForwarding`, `PlanGenerationIntegrationTest#testHttpEndToEndPipelineAndApiBoundaries`, Postman #11, #13 |
+| `POST /plans/generation` -> `POST /plans/comparison` | Interoperability partition: Op 4 output piped directly into Op 5 | `200 OK`; all generated plans evaluate as `feasible: true` with `issues: []` | `PlanGenerationIntegrationTest#testHttpEndToEndPipelineAndApiBoundaries`, Postman #12 |
+| `POST /plans/generation` (malformed JSON / invalid bounds) | Malformed JSON; `semestersRemaining` = `0`, `13`; `maxCreditsPerSemester` = `19`; `min > max`; invalid `courseLoad`/`startTerm`; `maxPlans` = `6` | `400 Bad Request` | `PlanControllerTest#testGeneratePostBadRequest`, `PlanGenerationIntegrationTest#testHttpEndToEndPipelineAndApiBoundaries`, Postman #14 |
+| `POST /plans/generation` (unknown program / pre-earliest catalogYear) | `programId="CIVIL_ENG"` or `programId="CS_BS", catalogYear=2020` | `404 Not Found` | `PlanControllerTest#testGeneratePostUnknownProgram`, `PlanGenerationIntegrationTest#testHttpEndToEndPipelineAndApiBoundaries`, Postman #15 |
 
 ---
 
-## 5. Operation 5 — Compare Alternative Plans (`PlanComparisonService`, `POST /plans/compare`)
+## 5. Operation 5 — Compare Alternative Plans (`PlanComparisonService`, `POST /plans/comparison`)
 
 ### 5.1 Unit-Level Equivalence Partitions (`PlanComparisonService`)
 | Input / Parameter | Partition / Condition | Boundary / Representative Values | Expected Outcome | Mapped Test Method(s) |
@@ -118,13 +118,13 @@ This document specifies input equivalence partitions, boundary values (`below`, 
 | Ranking & ties | Feasible vs infeasible, tie-breaker, full tie, `3` plans | `SEQUENCED` vs `RUSHED`, identical metrics, `3` plans | Feasible wins; ties broken by higher credits then request order | `PlanComparisonServiceTest#testComparePlansFullTie`, `testComparePlansThreePlans`, `ServiceClassAndInternalIntegrationTest#testPlanComparisonInternalAssemblyWithoutMocks` |
 | Model collections | Null lists and maps on every Op 5 model | `setPlans(null)`, `setCriteria(null)`, `setIssues(null)` | Replaced by empty collections (no `NullPointerException`) | `ModelTest#testPlanComparisonModelsHandleNulls` |
 
-### 5.2 API-Level Equivalence Partitions (`POST /plans/compare`)
+### 5.2 API-Level Equivalence Partitions (`POST /plans/comparison`)
 | Endpoint & Scenario | Partition / Boundary Tested | Expected HTTP Status & Body | Mapped Test Method(s) |
 | :--- | :--- | :--- | :--- |
-| `POST /plans/compare` (valid request, default criteria) | `CS_MS` payload with `2` plans (min): feasible `SEQUENCED` and `RUSHED` | `200 OK`; `[FALL2026]`-tagged issue; `SEQUENCED` wins all criteria | `PlanControllerTest#testComparePost`, `ServiceClassAndInternalIntegrationTest#testPlanComparisonInternalAssemblyWithoutMocks`, Postman #16 |
-| `POST /plans/compare` (requested criterion, no IDs) | `"criteria": ["credit_balance"]`; omitted `planId` | `200 OK`; `PLAN_1`/`PLAN_2`; `CREDIT_BALANCE` only | Postman #17 |
-| `POST /plans/compare` (missing program / `< 2` plans / bad criterion / broken JSON) | `programId=null`/`" "`, `0` or `1` plans, `["COST"]`, `[null]`, broken JSON | `400 Bad Request` | `PlanControllerTest#testComparePostBadRequest`, Postman #18, #19 |
-| `POST /plans/compare` (unknown program / pre-earliest year) | `programId="CIVIL_ENG"`, `CS_BS` `2020` | `404 Not Found` | `PlanControllerTest#testComparePostUnknownProgram`, Postman #20, #21 |
+| `POST /plans/comparison` (valid request, default criteria) | `CS_MS` payload with `2` plans (min): feasible `SEQUENCED` and `RUSHED` | `200 OK`; `[FALL2026]`-tagged issue; `SEQUENCED` wins all criteria | `PlanControllerTest#testComparePost`, `ServiceClassAndInternalIntegrationTest#testPlanComparisonInternalAssemblyWithoutMocks`, Postman #16 |
+| `POST /plans/comparison` (requested criterion, no IDs) | `"criteria": ["credit_balance"]`; omitted `planId` | `200 OK`; `PLAN_1`/`PLAN_2`; `CREDIT_BALANCE` only | Postman #17 |
+| `POST /plans/comparison` (missing program / `< 2` plans / bad criterion / broken JSON) | `programId=null`/`" "`, `0` or `1` plans, `["COST"]`, `[null]`, broken JSON | `400 Bad Request` | `PlanControllerTest#testComparePostBadRequest`, Postman #18, #19 |
+| `POST /plans/comparison` (unknown program / pre-earliest year) | `programId="CIVIL_ENG"`, `CS_BS` `2020` | `404 Not Found` | `PlanControllerTest#testComparePostUnknownProgram`, Postman #20, #21 |
 
 ---
 
