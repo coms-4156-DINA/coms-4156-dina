@@ -61,7 +61,11 @@
 							"});",
 							"pm.test(\"Matching course found\", function () {",
 							"    var jsonData = pm.response.json();",
-							"    pm.expect(jsonData[0].courseId).to.eql(\"COMSW4156\");",
+							"    var ids = jsonData.map(function (c) { return c.courseId; });",
+							"    pm.expect(ids).to.include(\"COMSW4156\");",
+							"    jsonData.forEach(function (c) {",
+							"        pm.expect(c.department).to.eql(\"COMS\");",
+							"    });",
 							"});"
 						],
 						"type": "text/javascript"
