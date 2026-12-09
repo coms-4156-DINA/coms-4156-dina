@@ -141,7 +141,7 @@
 				"url": {
 					"raw": "{{baseUrl}}/plans/validation",
 					"host": ["{{baseUrl}}"],
-					"path": ["plans", "validate"]
+					"path": ["plans", "validation"]
 				}
 			},
 			"event": [
@@ -177,7 +177,7 @@
 				"url": {
 					"raw": "{{baseUrl}}/plans/validation",
 					"host": ["{{baseUrl}}"],
-					"path": ["plans", "validate"]
+					"path": ["plans", "validation"]
 				}
 			},
 			"event": [
@@ -350,7 +350,7 @@
 				"url": {
 					"raw": "{{baseUrl}}/plans/generation",
 					"host": ["{{baseUrl}}"],
-					"path": ["plans", "generate"]
+					"path": ["plans", "generation"]
 				}
 			},
 			"event": [
@@ -392,7 +392,7 @@
 				"url": {
 					"raw": "{{baseUrl}}/plans/comparison",
 					"host": ["{{baseUrl}}"],
-					"path": ["plans", "compare"]
+					"path": ["plans", "comparison"]
 				}
 			},
 			"event": [
@@ -431,7 +431,7 @@
 				"url": {
 					"raw": "{{baseUrl}}/plans/generation",
 					"host": ["{{baseUrl}}"],
-					"path": ["plans", "generate"]
+					"path": ["plans", "generation"]
 				}
 			},
 			"event": [
@@ -467,7 +467,7 @@
 				"url": {
 					"raw": "{{baseUrl}}/plans/generation",
 					"host": ["{{baseUrl}}"],
-					"path": ["plans", "generate"]
+					"path": ["plans", "generation"]
 				}
 			},
 			"event": [
@@ -498,7 +498,7 @@
 				"url": {
 					"raw": "{{baseUrl}}/plans/generation",
 					"host": ["{{baseUrl}}"],
-					"path": ["plans", "generate"]
+					"path": ["plans", "generation"]
 				}
 			},
 			"event": [
@@ -536,7 +536,7 @@
 					],
 					"path": [
 						"plans",
-						"compare"
+						"comparison"
 					]
 				}
 			},
@@ -606,7 +606,7 @@
 					],
 					"path": [
 						"plans",
-						"compare"
+						"comparison"
 					]
 				}
 			},
@@ -655,7 +655,7 @@
 					],
 					"path": [
 						"plans",
-						"compare"
+						"comparison"
 					]
 				}
 			},
@@ -694,7 +694,7 @@
 					],
 					"path": [
 						"plans",
-						"compare"
+						"comparison"
 					]
 				}
 			},
@@ -733,7 +733,7 @@
 					],
 					"path": [
 						"plans",
-						"compare"
+						"comparison"
 					]
 				}
 			},
@@ -772,7 +772,7 @@
 					],
 					"path": [
 						"plans",
-						"compare"
+						"comparison"
 					]
 				}
 			},
@@ -811,7 +811,7 @@
 					],
 					"path": [
 						"plans",
-						"validate"
+						"validation"
 					]
 				}
 			},
