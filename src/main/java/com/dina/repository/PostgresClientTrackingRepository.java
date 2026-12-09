@@ -13,7 +13,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -24,7 +24,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Repository
 @Primary
-@ConditionalOnBean(JdbcTemplate.class)
+@ConditionalOnExpression("!'${spring.datasource.url:}'.trim().isEmpty()")
 public final class PostgresClientTrackingRepository
         implements ClientTrackingRepository {
 

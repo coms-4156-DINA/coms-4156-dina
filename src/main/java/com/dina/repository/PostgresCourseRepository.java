@@ -15,7 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -23,11 +23,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * PostgreSQL-backed implementation of {@link CourseRepository}.
- * Active automatically whenever a PostgreSQL {@link JdbcTemplate} bean exists.
+ * Active whenever {@code spring.datasource.url} is non-blank, matching
+ * {@link com.dina.config.PostgresPersistenceConfig}.
  */
 @Repository
 @Primary
-@ConditionalOnBean(JdbcTemplate.class)
+@ConditionalOnExpression("!'${spring.datasource.url:}'.trim().isEmpty()")
 public final class PostgresCourseRepository implements CourseRepository {
 
     // -------------------------------------------------------------------------
